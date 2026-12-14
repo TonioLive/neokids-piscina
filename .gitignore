@@ -4,3 +4,4 @@ web/data/
 *.local.*
 .claude/
 web/version.json
+logs/

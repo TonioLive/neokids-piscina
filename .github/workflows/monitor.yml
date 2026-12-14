@@ -2,7 +2,7 @@ name: Monitor piscina
 
 on:
   schedule:
-    - cron: '2-59/10 * * * *'   # cada 10 min, desfasado 2 min del monitor local del XAMPP
+    - cron: '3,13,23,33,43,53 * * * *'   # cada 10 min (minutos explícitos), desfasado del monitor local del XAMPP
   push:
     branches: [main]
   workflow_dispatch:
