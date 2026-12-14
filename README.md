@@ -43,6 +43,14 @@ git add web/key.json; git commit -m "Nueva contraseña"; git push
 
 Los dispositivos ya activados siguen funcionando; la nueva contraseña solo se pide al entrar en uno nuevo.
 
+## Actualizaciones de la app
+
+Cada publicación sella la app con una versión (`scripts/stamp-version.mjs`): una huella de los archivos de `web/`, así que solo cambia cuando cambia la app, no con cada lectura.
+
+- Cuando la versión publicada cambia, el monitor envía un aviso push «Nueva versión de la app». Al tocarlo, la app se abre en **Ajustes**.
+- La app consulta `version.json` cada minuto y al volver a primer plano. Si hay versión nueva, aparece un **punto rojo en Ajustes** y el botón **Actualizar app** la instala (actualiza el service worker, vacía la caché y recarga).
+- El service worker revalida siempre con el servidor, así que normalmente basta con abrir la app; el botón es para cuando iOS la mantiene abierta en segundo plano.
+
 ## Avisos
 
 - Se abre una incidencia cuando un equipo no responde, se desconecta o tiene datos antiguos, o cuando un valor vigilado sale de su rango.

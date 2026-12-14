@@ -18,6 +18,7 @@ export function parseSubscriptions(raw) {
 
 export function buildMessage(ev, appUrl) {
   if (ev.type === 'test') return { title: 'NeoKids Piscina', body: 'Avisos activados correctamente en este dispositivo.', tag: 'nk-test', url: appUrl };
+  if (ev.type === 'update') return { title: '🆕 Nueva versión de la app', body: 'Toca para abrir Ajustes y pulsar «Actualizar app».', tag: 'nk-update', url: `${appUrl || './'}#actualizar` };
   const open = ev.type === 'open';
   const icon = open ? (ev.kind === 'source' ? '🔌' : '⚠️') : '✅';
   return {
@@ -37,7 +38,7 @@ export async function sendAll(events, { publicKey, privateKey, subject, subscrip
   for (const ev of events) {
     const payload = JSON.stringify(buildMessage(ev, appUrl));
     await Promise.all(subscriptions.map(async (s) => {
-      try { await webpush.sendNotification(s, payload, { TTL: 3600, urgency: ev.type === 'open' ? 'high' : 'normal' }); r.sent++; }
+      try { await webpush.sendNotification(s, payload, { TTL: ev.type === 'update' ? 86400 : 3600, urgency: ev.type === 'open' ? 'high' : 'normal' }); r.sent++; }
       catch (e) { if (e.statusCode === 404 || e.statusCode === 410) r.gone++; else r.failed++; }
     }));
   }

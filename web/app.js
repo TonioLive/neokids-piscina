@@ -1,5 +1,8 @@
 // Piscina NeoKids — PWA. Descifra data/status.enc.json con la clave guardada en el dispositivo.
 const KEY_STORE = 'nk-data-key';
+// Versión de esta copia de la app: la sustituye scripts/stamp-version.mjs al publicar.
+const APP_VERSION = '__APP_VERSION__';
+const STAMPED = !APP_VERSION.startsWith('__');
 const REPO = 'TonioLive/neokids-piscina';
 const $ = (s) => document.querySelector(s);
 const nf = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
@@ -54,7 +57,46 @@ async function load() {
   catch { throw Object.assign(new Error('La clave de este dispositivo no abre las lecturas. Vuelve a entrar con la contraseña.'), { badKey: true }); }
 }
 
+// ——— Actualizaciones de la app ———
+let latestVersion = null;
+async function checkUpdate() {
+  if (!STAMPED || demo) return showUpdate(null);
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (r.ok) latestVersion = (await r.json()).version || null;
+  } catch { /* sin conexión: se mantiene lo último conocido */ }
+  showUpdate(latestVersion);
+}
+function showUpdate(latest) {
+  const available = !!(STAMPED && latest && latest !== APP_VERSION);
+  $('#upd-dot').hidden = !available;
+  $('#upd-dot2').hidden = !available;
+  const btn = $('#update-btn');
+  if (available) btn.dataset.available = ''; else delete btn.dataset.available;
+  $('#update-msg').textContent = !STAMPED ? 'Versión de desarrollo'
+    : available ? 'Hay una versión nueva. Pulsa para instalarla.'
+    : latest ? 'Tienes la última versión.' : 'No se ha podido comprobar.';
+  $('#app-version').textContent = STAMPED ? APP_VERSION : 'desarrollo';
+}
+async function updateApp() {
+  const btn = $('#update-btn');
+  btn.disabled = true; $('#update-msg').textContent = 'Actualizando…';
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      await reg.update().catch(() => {});
+      const sw = reg.installing || reg.waiting;
+      // Espera (como mucho 8 s) a que el service worker nuevo tome el control.
+      if (sw) await new Promise((ok) => { const t = setTimeout(ok, 8000); sw.addEventListener('statechange', () => { if (sw.state === 'activated') { clearTimeout(t); ok(); } }); });
+    }
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch { /* se recarga igualmente */ }
+  location.replace(location.pathname + location.search);
+}
+$('#update-btn').addEventListener('click', updateApp);
+
 async function refresh() {
+  checkUpdate();
   try {
     data = await load();
     render();
@@ -290,8 +332,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 // La clave puede llegar en el fragmento (#k=…): nunca viaja al servidor. Se guarda y se borra de la URL.
 const fromHash = extractKey(location.hash);
 if (fromHash) { setKey(fromHash); history.replaceState(null, '', location.pathname + location.search); }
+// Llega desde el aviso de versión nueva (#actualizar): se abre directamente Ajustes.
+const openUpdate = location.hash === '#actualizar';
+if (openUpdate) history.replaceState(null, '', location.pathname + location.search);
+// Mismo caso con la app ya abierta (solo cambia el #): no hay recarga, así que se escucha el cambio.
+addEventListener('hashchange', () => {
+  if (location.hash !== '#actualizar') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!$('#app').hidden) { go('ajustes'); checkUpdate(); }
+});
 if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (demo || getKey()) start(); else showLock();
+if (demo || getKey()) { start(); if (openUpdate) go('ajustes'); } else showLock();
 
 // Cáusticas: único movimiento ambiental, lento. Se desactiva con «reducir movimiento».
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {

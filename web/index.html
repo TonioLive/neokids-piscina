@@ -97,6 +97,16 @@
   <!-- AJUSTES -->
   <main id="view-ajustes" class="view" hidden aria-labelledby="aj-h">
     <header class="page-head"><h1 id="aj-h">Ajustes</h1></header>
+    <section class="group" aria-labelledby="app-h">
+      <h2 id="app-h" class="group-h">Aplicación</h2>
+      <ul class="list glass">
+        <li><button class="cell update" id="update-btn" type="button">
+          <span class="lhs"><span>Actualizar app</span><small id="update-msg">Comprobando si hay versión nueva…</small></span>
+          <i class="badge dot inline" id="upd-dot2" hidden></i>
+        </button></li>
+        <li><div class="cell"><span>Versión instalada</span><small id="app-version">—</small></div></li>
+      </ul>
+    </section>
     <section class="group" aria-labelledby="pan-h">
       <h2 id="pan-h" class="group-h">Paneles originales</h2>
       <ul class="list glass">
@@ -121,7 +131,7 @@
     <button data-view="estado" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 15c2 0 2-1.6 4.5-1.6S10 15 12 15s2-1.6 4.5-1.6S19 15 21 15M3 19.5c2 0 2-1.6 4.5-1.6S10 19.5 12 19.5s2-1.6 4.5-1.6 2.5 1.6 4.5 1.6M12 3.5s-4 4.4-4 7a4 4 0 0 0 8 0c0-2.6-4-7-4-7z"/></svg><span>Estado</span></button>
     <button data-view="historial"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><span>Historial</span></button>
     <button data-view="avisos"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span>Avisos</span><i class="badge" id="badge" hidden></i></button>
-    <button data-view="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
+    <button data-view="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span><i class="badge dot" id="upd-dot" hidden aria-label="Hay una actualización"></i></button>
   </nav>
 </div>
 

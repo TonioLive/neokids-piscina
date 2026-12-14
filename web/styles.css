@@ -121,6 +121,12 @@ body {
 .cell.link span { flex: 1; }
 .cell.action { justify-content: center; color: var(--caustic); font-weight: 500; cursor: pointer; }
 .cell.danger { color: var(--bad); }
+.cell.update { cursor: pointer; }
+.cell.update .lhs > span { color: var(--caustic); font-weight: 600; }
+.cell.update[data-available] .lhs small { color: var(--ink); }
+.cell.update:disabled { opacity: .6; cursor: progress; }
+.badge.dot { min-width: 0; width: 10px; height: 10px; padding: 0; top: 5px; right: calc(50% - 16px); box-shadow: 0 0 0 2px rgba(7,40,60,.65), 0 0 10px var(--bad); }
+.badge.dot.inline { position: static; flex: none; }
 .empty { padding: 16px; color: var(--ink-2); font-size: 15px; }
 
 /* —— Páginas secundarias —— */

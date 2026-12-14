@@ -79,8 +79,15 @@ async function main() {
   }
   const { incidents, events } = updateIncidents(st.incidents, confirmed, now);
 
+  // Versión de la app publicada en este ciclo (la escribe scripts/stamp-version.mjs). Si cambia
+  // respecto a la última publicada, se avisa a los dispositivos para que actualicen.
+  let appVersion = null;
+  try { appVersion = JSON.parse(await readFile(join(ROOT, 'web', 'version.json'), 'utf8')).version || null; } catch { /* sin sellar (local) */ }
+  const appUpdated = !!(appVersion && prev && prev.app_version !== appVersion);
+
   const subs = parseSubscriptions(env.PUSH_SUBSCRIPTIONS);
   if (env.TEST_PUSH === 'true') events.push({ type: 'test', id: 'test' });
+  if (appUpdated) events.push({ type: 'update', id: 'update' });
   const push = await sendAll(events, { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT, subscriptions: subs, appUrl: appUrl() });
 
   const values = {};
@@ -96,6 +103,7 @@ async function main() {
     devices: subs.length,
     vapid_public_key: env.VAPID_PUBLIC_KEY || null,
     controller_host: host || null,
+    app_version: appVersion,
     history,
     _state: { incidents, pending, raw },
   };
@@ -106,6 +114,7 @@ async function main() {
   console.log(`Estado: ${dash.state} · ${line}`);
   console.log(`Fuentes: ${Object.entries(dash.sources).map(([k, s]) => `${k}:${s.state}`).join(' ')}`);
   console.log(`Incidencias activas: ${Object.values(incidents).filter((i) => i.active).length} · avisos: ${events.length} (${push.sent} enviados, ${push.failed} fallidos)`);
+  console.log(`App: versión ${appVersion ?? 'sin sellar'}${appUpdated ? ` · NUEVA (antes ${prev.app_version ?? 'sin versión'}), aviso enviado` : ''}`);
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; });

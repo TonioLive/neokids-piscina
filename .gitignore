@@ -3,3 +3,4 @@ web/data/
 .env
 *.local.*
 .claude/
+web/version.json

@@ -39,6 +39,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Sellar la versión de la app
+        run: node scripts/stamp-version.mjs
       - name: Leer equipos y publicar estado cifrado
         env:
           DATA_KEY: ${{ secrets.DATA_KEY }}

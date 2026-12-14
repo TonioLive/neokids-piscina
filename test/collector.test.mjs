@@ -126,3 +126,33 @@ test('contraseña: key.json de Node se abre con WebCrypto como en la app', async
   await assert.rejects(unwrap('prueba@1'));
   assert.ok(!JSON.stringify(w).includes('Prueba@1'));
 });
+
+test('versión de la app: huella estable, ignora lecturas y sella app.js/sw.js', async () => {
+  const { computeVersion, stamp, PLACEHOLDER } = await import('../scripts/stamp-version.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'nkv-'));
+  try {
+    writeFileSync(join(dir, 'app.js'), `const V='${PLACEHOLDER}';\n`);
+    writeFileSync(join(dir, 'sw.js'), `const C='nk-${PLACEHOLDER}';\r\n`);
+    const v1 = computeVersion(dir);
+    mkdirSync(join(dir, 'data')); writeFileSync(join(dir, 'data', 'status.enc.json'), '{"x":1}');
+    assert.equal(computeVersion(dir), v1, 'las lecturas no cambian la versión');
+    writeFileSync(join(dir, 'sw.js'), `const C='nk-${PLACEHOLDER}';\n`);
+    assert.equal(computeVersion(dir), v1, 'CRLF y LF dan la misma versión');
+    writeFileSync(join(dir, 'app.js'), `const V='${PLACEHOLDER}'; // cambio\n`);
+    const v2 = computeVersion(dir);
+    assert.notEqual(v2, v1, 'un cambio en la app cambia la versión');
+    assert.equal(stamp(dir), v2);
+    assert.ok(readFileSync(join(dir, 'app.js'), 'utf8').includes(v2) && !readFileSync(join(dir, 'app.js'), 'utf8').includes(PLACEHOLDER));
+    assert.equal(JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8')).version, v2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('aviso de versión nueva abre Ajustes', async () => {
+  const { buildMessage } = await import('../collector/push.mjs');
+  const m = buildMessage({ type: 'update', id: 'update' }, 'https://x.github.io/app/');
+  assert.equal(m.url, 'https://x.github.io/app/#actualizar');
+  assert.equal(m.tag, 'nk-update');
+});
