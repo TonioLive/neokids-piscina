@@ -1,4 +1,4 @@
-<#
+﻿<#
   Configura los secretos del repositorio SIN teclear credenciales:
   las lee del pool-config.php que ya usa tu XAMPP y las envía cifradas a GitHub con gh.
   Requisitos: GitHub CLI (winget install GitHub.cli) y haber hecho "gh auth login".
