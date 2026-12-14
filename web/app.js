@@ -17,6 +17,8 @@ const ICONS = {
   ph: '<path d="M9 3h6M10 3v6.5L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-9.5V3"/><path d="M7.5 15h9"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   flow: '<path d="M3 8h12a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h9"/>',
+  tap: '<path d="M4 9h9a3 3 0 0 1 3 3v2M8 9V6M5 6h6M16 14h2M17 18.5c0 1-1 2-1 2s-1-1-1-2a1 1 0 0 1 2 0z"/>',
+  fan: '<circle cx="12" cy="12" r="1.6"/><path d="M12 10.4c-.6-3.2.4-6.4 3-6.4 2.4 0 2.6 3.6-1.4 6.6M13.6 12c3.2-.6 6.4.4 6.4 3 0 2.4-3.6 2.6-6.6-1.4M12 13.6c.6 3.2-.4 6.4-3 6.4-2.4 0-2.6-3.6 1.4-6.6M10.4 12c-3.2.6-6.4-.4-6.4-3 0-2.4 3.6-2.6 6.6 1.4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 
@@ -155,8 +157,8 @@ function render() {
 
   // Tiles
   const tiles = $('#tiles'); tiles.replaceChildren();
-  const order = ['ph', 'rx', 'air_temperature', 'humidity', 'outdoor_temperature', 'outdoor_humidity', 'water_supply'];
-  const pair = new Set(['outdoor_temperature', 'outdoor_humidity']); // informativos en media anchura
+  const order = ['ph', 'rx', 'air_temperature', 'humidity', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature', 'water_supply'];
+  const pair = new Set(['outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature']); // informativos en media anchura
   for (const key of order) {
     const m = d.metrics[key]; if (!m) continue;
     const label = m.state === 'info' && m.tile_label ? m.tile_label : m.label;
@@ -181,6 +183,12 @@ function render() {
 
   const f = el('article', { class: 'tile glass wide filtration', 'data-state': d.filtration.state === 'current' ? (d.filtration.value === 'Encendida' ? 'ok' : 'unknown') : d.filtration.state });
   f.innerHTML = `<b>Filtración</b><span class="pump">${esc(d.filtration.value)}</span>`;
+  const dh = d.dehumidifier;
+  if (dh) {
+    const g = el('article', { class: 'tile glass wide filtration', 'data-state': dh.state, 'aria-label': `Deshumectadora: ${dh.value}${dh.detail ? ', ' + dh.detail : ''}` });
+    g.innerHTML = `<div class="lhs"><b>Deshumectadora</b>${dh.detail ? `<small>${esc(dh.detail)}</small>` : ''}</div><span class="pump">${esc(dh.value)}</span>`;
+    tiles.prepend(g);
+  }
   tiles.prepend(f);
 
   // Equipos
@@ -208,7 +216,7 @@ function renderIncidents() {
 
 function renderHistory() {
   const box = $('#charts'); box.replaceChildren();
-  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'outdoor_temperature', 'outdoor_humidity', 'water_supply']) {
+  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature', 'water_supply']) {
     const m = data.metrics[key]; if (!m) continue;
     const pts = series(key, hours);
     const card = el('article', { class: 'chart glass' });

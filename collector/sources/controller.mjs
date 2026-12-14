@@ -6,9 +6,11 @@ import { http, CookieJar } from '../http.mjs';
 const md5 = (s) => createHash('md5').update(s).digest('hex');
 
 export const CONTROLLERS = {
-  water: { port: 8085, objectId: '2252341265', points: { water_temperature: 3, water_supply: 2 } },
+  water: { port: 8085, objectId: '2252341265', points: { water_temperature: 3, water_supply: 2 }, optional: { acs_temperature: 11, solar_temperature: 13 } },
   // optional: si falla su lectura no se invalida el resto del controlador.
-  air:   { port: 8086, objectId: '2252341267', points: { humidity: 49, air_temperature: 48 }, optional: { outdoor_temperature: 47, outdoor_humidity: 46 } },
+  air:   { port: 8086, objectId: '2252341267', points: { humidity: 49, air_temperature: 48 }, optional: { outdoor_temperature: 47, outdoor_humidity: 46 },
+    // Estados binarios (página de puntos del XL Web, por nombre). Opcionales: si fallan no invalidan el controlador.
+    states: { running: 'Estado_Ventilador_Impulsion', order: 'MP_Deshumectadora', schedule: 'Horario_Deshumectadora', compressor: 'Estado_Compresor', fault: 'Averia_Deshumectadora' } },
 };
 
 export function strongPassword(user, password) {
@@ -51,7 +53,8 @@ export async function withSession(source, { host, user, password }, fn) {
     const s2 = auth.match(/name="SessionID"\s+value="([a-zA-Z0-9]+)"/);
     if (s2) sid = s2[1];
     const get = (path) => http(`${base}${path.replace('{SID}', encodeURIComponent(sid))}`, { jar });
-    return await fn({ get, sid, home: auth, def });
+    const post = (path, body) => http(`${base}${path}`, { jar, post: body });
+    return await fn({ get, post, sid, home: auth, def });
   } finally {
     if (sid) {
       try {
@@ -65,15 +68,59 @@ export const listPath = (def, pointInName = 0) =>
   `/standard/fastaccesslists/pointsparameterslist.php?Locale=1034&ObjectID=${def.objectId}&Node=2&PointinName=${pointInName}&Session={SID}`;
 
 export function readController(source, cfg) {
-  return withSession(source, cfg, async ({ get, def }) => {
+  return withSession(source, cfg, async ({ get, post, def }) => {
     const html = await get(listPath(def));
     const values = {};
     for (const [key, point] of Object.entries(def.points)) values[key] = parsePresentValue(html, point);
     for (const [key, point] of Object.entries(def.optional || {})) {
       try { values[key] = parsePresentValue(html, point); } catch { /* sonda opcional sin lectura */ }
     }
+    if (def.states) {
+      try { values.states = await readBinaryStates({ get, post }, def.states); } catch { /* estados opcionales */ }
+    }
     return { values, source_time: null };
   });
+}
+
+const DATAPOINTS = '/standard/datapoints/datapoints.php?Locale=1034';
+
+// Lee estados binarios por nombre de punto: { clave: { on: bool, value: 0|1, text } }.
+// La lista va paginada (50 por hoja); si falta algún punto se piden las hojas siguientes.
+export async function readBinaryStates({ get, post }, names) {
+  const want = new Map(Object.entries(names).map(([k, n]) => [n, k]));
+  const out = {};
+  let html = await get(`${DATAPOINTS}&Node=2`);
+  for (let page = 2; ; page++) {
+    Object.assign(out, parseBinaryStates(html, want));
+    if (Object.keys(out).length === want.size || page > 6) break;
+    const form = parseHiddenInputs(html);
+    if (!form.Session || !new RegExp(`goToPage \\(${page}\\)`).test(html)) break;
+    html = await post(DATAPOINTS, { ...form, Command: 'GoToPage', Page: String(page) });
+  }
+  if (!Object.keys(out).length) throw new Error('Estados no disponibles.');
+  return out;
+}
+
+export function parseBinaryStates(html, want) {
+  const out = {};
+  for (const tr of html.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+    const n = tr.match(/openDatapointDetails \('\d+', '\d+', '([^']+)'\)/);
+    if (!n || !want.has(n[1])) continue;
+    const sel = tr.match(/<select[^>]*PresentValue[\s\S]*?<\/select>/i);
+    const o = sel && sel[0].match(/<option\s+selected[^>]*value="(\d+)"[^>]*>([^<]*)/i);
+    if (o) out[want.get(n[1])] = { on: o[1] === '1', value: Number(o[1]), text: o[2].trim() };
+  }
+  return out;
+}
+
+const decodeEntities = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+function parseHiddenInputs(html) {
+  const form = {};
+  for (const tag of html.match(/<input type="hidden"[^>]*>/gi) || []) {
+    const n = tag.match(/name="([^"]+)"/), v = tag.match(/value="([^"]*)"/);
+    if (n) form[n[1]] = v ? decodeEntities(v[1]) : '';
+  }
+  return form;
 }
 
 // Todas las filas de la lista de puntos: número de punto, texto de la fila y campos del formulario.

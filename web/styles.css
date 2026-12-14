@@ -102,6 +102,9 @@ body {
 
 .tile.filtration { flex-direction: row; min-height: 0; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; }
 .filtration b { font-size: 17px; font-weight: 600; }
+.filtration .lhs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.filtration .lhs small { font-size: 13px; color: var(--ink-2); }
+[data-state="idle"] { --state: var(--ink-3); }
 .pump { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; padding: 7px 14px 7px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .pump::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--state, var(--ink-3)); box-shadow: 0 0 10px var(--state, transparent); }
 

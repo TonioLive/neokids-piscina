@@ -4,7 +4,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readController, parsePresentValue, strongPassword } from '../collector/sources/controller.mjs';
 import { parsePool } from '../collector/sources/vistapool.mjs';
-import { evaluate, detectProblems, updateIncidents } from '../collector/rules.mjs';
+import { evaluate, detectProblems, updateIncidents, dehumidifierStatus } from '../collector/rules.mjs';
 import { encrypt, decrypt } from '../collector/crypto.mjs';
 import { parseSubscriptions } from '../collector/push.mjs';
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ const config = JSON.parse(readFileSync(new URL('../config/thresholds.json', impo
 // Simulador del controlador: valida el login como lo haría el equipo.
 const stop = (srv) => new Promise((r) => { srv.closeAllConnections?.(); srv.close(() => r()); });
 
-function mockController(port, user, pass, points) {
+function mockController(port, user, pass, points, dpPages = null) {
   const SID = 'abc123SID', SID2 = 'zz99SID';
   let loggedOut = false;
   const srv = http.createServer((req, res) => {
@@ -36,6 +36,12 @@ function mockController(port, user, pass, points) {
       if (u.pathname === '/standard/fastaccesslists/pointsparameterslist.php') {
         if (u.searchParams.get('Session') !== SID2 || req.headers.cookie !== 'PHPSESSID=cookie1') { res.statusCode = 401; return res.end(); }
         return res.end(Object.entries(points).map(([p, v]) => `<tr><td><input class="x" value="${v}" name="PresentValue${p}" readonly></td></tr>`).join(''));
+      }
+      if (u.pathname === '/standard/datapoints/datapoints.php' && dpPages) {
+        if (req.headers.cookie !== 'PHPSESSID=cookie1') { res.statusCode = 401; return res.end(); }
+        const page = req.method === 'POST' ? Number(new URLSearchParams(body).get('Page')) : 1;
+        if (req.method === 'POST' && new URLSearchParams(body).get('Session') !== '<Session><Page>1</Page></Session>') { res.statusCode = 400; return res.end(); }
+        return res.end(dpPages[page - 1]);
       }
       if (u.pathname === '/standard/footer/footer.php') { loggedOut = true; return res.end('ok'); }
       res.statusCode = 404; res.end();
@@ -155,4 +161,36 @@ test('aviso de versión nueva abre Ajustes', async () => {
   const m = buildMessage({ type: 'update', id: 'update' }, 'https://x.github.io/app/');
   assert.equal(m.url, 'https://x.github.io/app/#actualizar');
   assert.equal(m.tag, 'nk-update');
+});
+
+const dpRow = (id, name, options, sel) => `<tr bgcolor="#FFFFFF"><td nowrap="">&nbsp;<a href="JavaScript:openDatapointDetails ('${id}', '3', '${name}');">${name}</a></td>
+  <td align="center" nowrap=""> <select name="PresentValue${id}" style="width:108px;"> ${options.map((o, i) => `<option ${i === sel ? 'selected="" ' : ''}value="${i}">${o}</option>`).join(' ')} </select> </td></tr>`;
+
+test('controlador ambiente: estados de la deshumectadora con paginación', async () => {
+  const hidden = '<input type="hidden" name="Session" value="&lt;Session&gt;&lt;Page&gt;1&lt;/Page&gt;&lt;/Session&gt;"/><input type="hidden" name="Page"/>';
+  const p1 = hidden + '<a href="JavaScript:goToPage (2)">2</a>' + dpRow(1, 'Averia_Deshumectadora', ['Normal', 'Alarma'], 0) + dpRow(2, 'Estado_Compresor', ['Parado', 'EnMarcha'], 0)
+    + dpRow(3, 'Estado_Ventilador_Impulsion', ['Parado', 'EnMarcha'], 0) + dpRow(4, 'Horario_Deshumectadora', ['Off', 'On'], 0);
+  const p2 = hidden + dpRow(5, 'MP_Deshumectadora', ['Parar', 'Arrancar'], 0);
+  const a = await mockController(8086, 'SystemAdmin', 'secreto', { 49: '39.66', 48: '32.45 °C' }, [p1, p2]);
+  try {
+    const air = await readController('air', { host: '127.0.0.1', user: 'SystemAdmin', password: 'secreto' });
+    assert.deepEqual(Object.keys(air.values.states).sort(), ['compressor', 'fault', 'order', 'running', 'schedule']);
+    assert.deepEqual(air.values.states.order, { on: false, value: 0, text: 'Parar' });
+    assert.equal(air.values.states.running.text, 'Parado');
+    assert.deepEqual(dehumidifierStatus(air.values.states, 'current'), { value: 'Parada', detail: 'Fuera de horario', running: false, fault: false, state: 'idle' });
+  } finally { await stop(a.srv); }
+});
+
+test('reglas: deshumectadora en marcha, avería e incidencia', () => {
+  const on = { on: true }, off = { on: false };
+  assert.equal(dehumidifierStatus({ running: on, compressor: on, schedule: on, fault: off }, 'current').detail, 'Deshumidificando');
+  assert.equal(dehumidifierStatus({ running: on, compressor: off, schedule: on, fault: off }, 'current').detail, 'Solo ventilación');
+  assert.equal(dehumidifierStatus(undefined, 'offline').state, 'offline');
+  assert.equal(dehumidifierStatus({ running: on, fault: off }, 'stale').state, 'stale');
+  const now = 1797245100;
+  const src = (values) => ({ ok: true, values, updated_at: now, checked_at: now, source_time: now, device_online: true });
+  const d = evaluate(config, { water: src({ water_temperature: 29.9, acs_temperature: 63.1, solar_temperature: 63.8 }), air: src({ humidity: 40, air_temperature: 31, states: { running: off, fault: on } }), vista: src({ ph: 7.4, rx: 760 }) }, now);
+  assert.equal(d.dehumidifier.value, 'Avería'); assert.equal(d.dehumidifier.state, 'attention');
+  assert.equal(d.metrics.acs_temperature.value, 63.1); assert.equal(d.metrics.acs_temperature.state, 'info');
+  assert.equal(detectProblems(d)['dev:dehumidifier'].name, 'Deshumectadora');
 });

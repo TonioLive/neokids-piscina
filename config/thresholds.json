@@ -6,10 +6,12 @@
     "water_temperature": { "title": "Temperatura del agua", "short": "Agua", "unit": "°C", "source": "water", "detail": "Retorno del vaso", "min": 29, "max": 30.5, "scale_min": 25, "scale_max": 35, "icon": "drop" },
     "air_temperature": { "title": "Temperatura ambiente", "short": "Aire", "unit": "°C", "source": "air", "detail": "Retorno de aire", "min": 28, "max": 34, "scale_min": 20, "scale_max": 40, "icon": "thermo" },
     "humidity": { "title": "Humedad ambiente", "short": "Humedad", "unit": "%", "source": "air", "detail": "Retorno de aire", "min": 35, "max": 65, "scale_min": 0, "scale_max": 100, "icon": "humidity" },
-    "ph": { "title": "pH del agua", "short": "pH", "unit": "pH", "source": "vista", "detail": "Sonda VistaPool", "min": 7.2, "max": 8.0, "scale_min": 6, "scale_max": 9, "icon": "ph" },
+    "ph": { "title": "pH del agua", "short": "pH", "unit": "pH", "source": "vista", "detail": "Sonda VistaPool", "min": 7.2, "max": 8, "scale_min": 6, "scale_max": 9, "icon": "ph" },
     "rx": { "title": "Desinfección · Redox", "short": "Redox", "unit": "mV", "source": "vista", "detail": "Potencial de oxidación", "min": 680, "max": 780, "scale_min": 500, "scale_max": 900, "icon": "bolt" },
     "outdoor_temperature": { "title": "Temperatura exterior", "short": "Temp. exterior", "unit": "°C", "source": "air", "detail": "Sonda exterior", "tile_label": "Exterior", "min": null, "max": null, "scale_min": -5, "scale_max": 45, "icon": "sun" },
     "outdoor_humidity": { "title": "Humedad exterior", "short": "Hum. exterior", "unit": "%", "source": "air", "detail": "Sonda exterior", "tile_label": "Exterior", "min": null, "max": null, "scale_min": 0, "scale_max": 100, "icon": "humidity" },
+    "acs_temperature": { "title": "Agua caliente sanitaria (ACS)", "short": "ACS", "unit": "°C", "source": "water", "detail": "Acumulador de ACS", "tile_label": "Acumulador", "min": null, "max": null, "scale_min": 20, "scale_max": 80, "icon": "tap" },
+    "solar_temperature": { "title": "Depósito solar de ACS", "short": "ACS solar", "unit": "°C", "source": "water", "detail": "Depósito solar", "tile_label": "Depósito solar", "min": null, "max": null, "scale_min": 20, "scale_max": 90, "icon": "sun" },
     "water_supply": { "title": "Impulsión de agua", "short": "Impulsión", "unit": "°C", "source": "water", "detail": "Sonda de impulsión", "min": null, "max": null, "scale_min": 20, "scale_max": 40, "icon": "flow" }
   },
   "sources": {

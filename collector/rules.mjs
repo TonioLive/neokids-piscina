@@ -38,7 +38,23 @@ export function evaluate(config, sources, now) {
   const state = counts.outside ? 'attention' : counts.unknown ? 'unknown' : 'ok';
   const title = state === 'ok' ? `Los ${total} parámetros están en rango` : state === 'attention' ? 'Hay valores que revisar' : 'Faltan lecturas actuales';
   const filtration = { value: sources.vista?.values?.filtration ?? 'Sin lectura', state: health.vista?.state ?? 'missing' };
-  return { state, title, counts, metrics, sources: health, filtration };
+  const dehumidifier = dehumidifierStatus(sources.air?.values?.states, health.air?.state ?? 'missing');
+  return { state, title, counts, metrics, sources: health, filtration, dehumidifier };
+}
+
+// Deshumectadora (controlador 8086). «En marcha» = el ventilador de impulsión confirma marcha
+// (si no hay confirmación, la orden de marcha). El compresor en marcha indica que está deshumidificando.
+export function dehumidifierStatus(st, sourceState) {
+  const main = st?.running ?? st?.order;
+  if (!main) return { value: 'Sin lectura', detail: '', running: null, fault: false, state: sourceState === 'current' ? 'missing' : sourceState };
+  const fault = !!st.fault?.on;
+  const running = main.on;
+  let detail = '';
+  if (fault) detail = 'Avería de la máquina';
+  else if (running && st.compressor) detail = st.compressor.on ? 'Deshumidificando' : 'Solo ventilación';
+  else if (!running && st.schedule && !st.schedule.on) detail = 'Fuera de horario';
+  const state = sourceState !== 'current' ? sourceState : fault ? 'attention' : running ? 'ok' : 'idle';
+  return { value: fault ? 'Avería' : running ? 'En marcha' : 'Parada', detail, running, fault, state };
 }
 
 // Problemas detectados en este ciclo → { id: {kind, name, reason} }
@@ -46,6 +62,9 @@ export function detectProblems(dash) {
   const out = {};
   for (const [src, h] of Object.entries(dash.sources)) {
     if (h.state !== 'current') out[`src:${src}`] = { kind: 'source', name: h.name, reason: h.error ? `${h.label} (${h.error})` : h.label };
+  }
+  if (dash.dehumidifier?.fault && dash.sources.air?.state === 'current') {
+    out['dev:dehumidifier'] = { kind: 'device', name: 'Deshumectadora', reason: 'El controlador indica avería de la máquina' };
   }
   for (const m of Object.values(dash.metrics)) {
     if (m.monitored && (m.state === 'low' || m.state === 'high')) {
