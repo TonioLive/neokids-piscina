@@ -3,7 +3,7 @@
 PWA estilo iOS (liquid glass) que muestra el estado de la piscina y avisa al móvil cuando algo falla.
 
 ```
-GitHub Actions (cada 10 min)                       GitHub Pages (https)
+GitHub Actions (cada 5 min)                        GitHub Pages (https)
  ├─ Controlador agua   :8085 ─┐                     ┌─ index.html · app.js (PWA)
  ├─ Controlador aire   :8086 ─┼─► reglas + incid. ─►│  data/status.enc.json (AES-256-GCM)
  └─ VistaPool (Firestore) ────┘        │            └─ sw.js (avisos push)

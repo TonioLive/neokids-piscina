@@ -1,7 +1,7 @@
 {
   "_info": "Rangos objetivo de la piscina. Edita min/max y haz commit: el siguiente ciclo ya los aplica. min/max null = solo informativo (sin alertas).",
-  "interval_minutes": 10,
-  "stale_minutes": 20,
+  "interval_minutes": 5,
+  "stale_minutes": 15,
   "metrics": {
     "water_temperature": { "title": "Temperatura del agua", "short": "Agua", "unit": "°C", "source": "water", "detail": "Retorno del vaso", "min": 29, "max": 30.5, "scale_min": 25, "scale_max": 35, "icon": "drop" },
     "air_temperature": { "title": "Temperatura ambiente", "short": "Aire", "unit": "°C", "source": "air", "detail": "Retorno de aire", "min": 28, "max": 34, "scale_min": 20, "scale_max": 40, "icon": "thermo" },

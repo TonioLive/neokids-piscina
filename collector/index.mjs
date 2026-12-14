@@ -13,7 +13,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'web', 'data', 'status.enc.json');
 const env = process.env;
 const now = Math.floor(Date.now() / 1000);
-const HISTORY_MAX = 6 * 24 * 2; // 48 h a 10 min
+const HISTORY_MAX = 12 * 24 * 2; // 48 h a 5 min
 
 function appUrl() {
   if (env.APP_URL) return env.APP_URL.replace(/\/?$/, '/');

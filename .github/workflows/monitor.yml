@@ -77,7 +77,7 @@ jobs:
         if: ${{ steps.deploy.outcome == 'failure' }}
         uses: actions/deploy-pages@v5
 
-  # Encadena el siguiente ciclo: espera a que se cumplan 10 min desde el inicio de este y lanza
+  # Encadena el siguiente ciclo: espera a que se cumplan 5 min desde el inicio de este y lanza
   # el workflow otra vez. Así el monitor se mantiene solo en GitHub, sin depender de ningún PC.
   # Solo continúa la cadena la ejecución más reciente, para que nunca haya dos cadenas a la vez.
   relevo:
@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           run=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID")
           started=$(jq -r .run_started_at <<<"$run"); created=$(jq -r .created_at <<<"$run")
-          wait=$(( $(date -d "$started" +%s) + 600 - $(date +%s) ))
+          wait=$(( $(date -d "$started" +%s) + 300 - $(date +%s) ))
           if [ "$wait" -gt 0 ]; then echo "Esperando ${wait}s"; sleep "$wait"; fi
           newer=$(gh run list -w monitor.yml -L 20 --json databaseId,createdAt \
             -q "[.[] | select(.databaseId != $GITHUB_RUN_ID and .createdAt > \"$created\")] | length")

@@ -1,14 +1,14 @@
 ﻿# Rescate local OPCIONAL del monitor de la piscina.
-# El monitor ya se mantiene solo en GitHub (el job «relevo» encadena un ciclo cada 10 min).
+# El monitor ya se mantiene solo en GitHub (el job «relevo» encadena un ciclo cada 5 min).
 # Esta tarea de Windows solo actúa si esa cadena se rompe (p. ej. una caída de GitHub):
-# si lleva más de 25 min sin ejecutarse, lo relanza. También reactiva el workflow si GitHub lo
+# si lleva más de 15 min sin ejecutarse, lo relanza. También reactiva el workflow si GitHub lo
 # desactiva (lo hace tras 60 días sin cambios en el repositorio).
 # Usa la sesión de gh ya iniciada en este PC; no guarda ninguna clave.
 
 $ErrorActionPreference = 'Stop'
 $repo     = 'TonioLive/neokids-piscina'
 $workflow = 'monitor.yml'
-$maxAge   = 25   # minutos: solo rescata si la cadena de GitHub se ha parado
+$maxAge   = 15   # minutos: solo rescata si la cadena de GitHub se ha parado
 $gh       = 'C:\Program Files\GitHub CLI\gh.exe'
 $logDir   = Join-Path $PSScriptRoot '..\logs'
 $log      = Join-Path $logDir 'relevo.log'
