@@ -25,7 +25,8 @@ export function parsePresentValue(html, point) {
   return parseFloat(num[1].replace(',', '.'));
 }
 
-export async function readController(source, { host, user, password }) {
+// Abre sesión de solo lectura, ejecuta fn({ get, sid, home, def }) y cierra sesión siempre.
+export async function withSession(source, { host, user, password }, fn) {
   const def = CONTROLLERS[source];
   if (!def) throw new Error('Fuente no válida.');
   const base = `http://${host}:${def.port}`;
@@ -48,13 +49,8 @@ export async function readController(source, { host, user, password }) {
     });
     const s2 = auth.match(/name="SessionID"\s+value="([a-zA-Z0-9]+)"/);
     if (s2) sid = s2[1];
-    const html = await http(
-      `${base}/standard/fastaccesslists/pointsparameterslist.php?Locale=1034&ObjectID=${def.objectId}&Node=2&PointinName=0&Session=${encodeURIComponent(sid)}`,
-      { jar },
-    );
-    const values = {};
-    for (const [key, point] of Object.entries(def.points)) values[key] = parsePresentValue(html, point);
-    return { values, source_time: null };
+    const get = (path) => http(`${base}${path.replace('{SID}', encodeURIComponent(sid))}`, { jar });
+    return await fn({ get, sid, home: auth, def });
   } finally {
     if (sid) {
       try {
@@ -62,4 +58,33 @@ export async function readController(source, { host, user, password }) {
       } catch { /* cierre best-effort */ }
     }
   }
+}
+
+export const listPath = (def, pointInName = 0) =>
+  `/standard/fastaccesslists/pointsparameterslist.php?Locale=1034&ObjectID=${def.objectId}&Node=2&PointinName=${pointInName}&Session={SID}`;
+
+export function readController(source, cfg) {
+  return withSession(source, cfg, async ({ get, def }) => {
+    const html = await get(listPath(def));
+    const values = {};
+    for (const [key, point] of Object.entries(def.points)) values[key] = parsePresentValue(html, point);
+    return { values, source_time: null };
+  });
+}
+
+// Todas las filas de la lista de puntos: número de punto, texto de la fila y campos del formulario.
+export function parsePointRows(html) {
+  const rows = [];
+  for (const tr of html.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+    const pv = tr.match(/name\s*=\s*["']PresentValue(\d+)["']/i);
+    if (!pv) continue;
+    const inputs = {};
+    for (const tag of tr.match(/<(?:input|select)[^>]*>/gi) || []) {
+      const n = tag.match(/name\s*=\s*["']([^"']+)["']/i), v = tag.match(/value\s*=\s*["']([^"']*)["']/i);
+      if (n) inputs[n[1]] = v ? v[1] : '';
+    }
+    const text = tr.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    rows.push({ point: Number(pv[1]), text, inputs });
+  }
+  return rows;
 }

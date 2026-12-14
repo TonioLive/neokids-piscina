@@ -11,6 +11,10 @@ on:
         description: 'Enviar un aviso de prueba a los dispositivos'
         type: boolean
         default: false
+      discover:
+        description: 'Listar todos los puntos de los controladores (se publica cifrado)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,6 +54,14 @@ jobs:
           PUSH_SUBSCRIPTIONS: ${{ vars.PUSH_SUBSCRIPTIONS }}
           TEST_PUSH: ${{ inputs.test_push }}
         run: node collector/index.mjs
+      - name: Descubrir puntos de los controladores
+        if: ${{ inputs.discover }}
+        env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CONTROLLER_HOST: ${{ secrets.CONTROLLER_HOST }}
+          CONTROLLER_USER: ${{ secrets.CONTROLLER_USER }}
+          CONTROLLER_PASSWORD: ${{ secrets.CONTROLLER_PASSWORD }}
+        run: node collector/discover.mjs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
