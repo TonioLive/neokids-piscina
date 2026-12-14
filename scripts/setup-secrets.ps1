@@ -17,6 +17,7 @@ function Find-Php {
   $cmd = Get-Command php -ErrorAction SilentlyContinue; if ($cmd) { return $cmd.Source }
   throw "No encuentro php.exe. Indica la ruta editando Find-Php."
 }
+if (-not (Get-Command gh -ErrorAction SilentlyContinue) -and (Test-Path "C:\Program Files\GitHub CLI\gh.exe")) { $env:Path += ";C:\Program Files\GitHub CLI" }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "Falta GitHub CLI: winget install GitHub.cli y después gh auth login" }
 if (-not (Test-Path $Config)) { throw "No encuentro $Config" }
 
