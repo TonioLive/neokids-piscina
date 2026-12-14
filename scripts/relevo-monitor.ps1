@@ -1,14 +1,14 @@
-﻿# Relevo local del monitor de la piscina.
-# El programador de GitHub (cron) a veces se retrasa o no se dispara. Esta tarea de
-# Windows se ejecuta cada 10 min en el PC del XAMPP: si GitHub lleva más de 8 min sin
-# lanzar el monitor, lo lanza ella. También reactiva el workflow si GitHub lo
+﻿# Rescate local OPCIONAL del monitor de la piscina.
+# El monitor ya se mantiene solo en GitHub (el job «relevo» encadena un ciclo cada 10 min).
+# Esta tarea de Windows solo actúa si esa cadena se rompe (p. ej. una caída de GitHub):
+# si lleva más de 25 min sin ejecutarse, lo relanza. También reactiva el workflow si GitHub lo
 # desactiva (lo hace tras 60 días sin cambios en el repositorio).
 # Usa la sesión de gh ya iniciada en este PC; no guarda ninguna clave.
 
 $ErrorActionPreference = 'Stop'
 $repo     = 'TonioLive/neokids-piscina'
 $workflow = 'monitor.yml'
-$maxAge   = 8    # minutos (la tarea corre cada 10: así el ritmo queda en 10 min)
+$maxAge   = 25   # minutos: solo rescata si la cadena de GitHub se ha parado
 $gh       = 'C:\Program Files\GitHub CLI\gh.exe'
 $logDir   = Join-Path $PSScriptRoot '..\logs'
 $log      = Join-Path $logDir 'relevo.log'

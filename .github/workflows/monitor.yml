@@ -2,7 +2,7 @@ name: Monitor piscina
 
 on:
   schedule:
-    - cron: '3,13,23,33,43,53 * * * *'   # cada 10 min (minutos explícitos), desfasado del monitor local del XAMPP
+    - cron: '3,13,23,33,43,53 * * * *'   # solo de rescate: el ritmo lo marca el job «relevo» (GitHub no garantiza el cron)
   push:
     branches: [main]
   workflow_dispatch:
@@ -21,14 +21,13 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: monitor
-  cancel-in-progress: false
-
 jobs:
   monitor:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: monitor
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
@@ -77,3 +76,31 @@ jobs:
       - id: deploy2
         if: ${{ steps.deploy.outcome == 'failure' }}
         uses: actions/deploy-pages@v5
+
+  # Encadena el siguiente ciclo: espera a que se cumplan 10 min desde el inicio de este y lanza
+  # el workflow otra vez. Así el monitor se mantiene solo en GitHub, sin depender de ningún PC.
+  # Solo continúa la cadena la ejecución más reciente, para que nunca haya dos cadenas a la vez.
+  relevo:
+    needs: monitor
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Esperar y lanzar el siguiente ciclo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID")
+          started=$(jq -r .run_started_at <<<"$run"); created=$(jq -r .created_at <<<"$run")
+          wait=$(( $(date -d "$started" +%s) + 600 - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then echo "Esperando ${wait}s"; sleep "$wait"; fi
+          newer=$(gh run list -w monitor.yml -L 20 --json databaseId,createdAt \
+            -q "[.[] | select(.databaseId != $GITHUB_RUN_ID and .createdAt > \"$created\")] | length")
+          if [ "$newer" -gt 0 ]; then echo "Ya hay un ciclo más reciente: él sigue la cadena."; exit 0; fi
+          gh workflow run monitor.yml --ref main
+          echo "Siguiente ciclo lanzado."
