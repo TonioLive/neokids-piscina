@@ -314,6 +314,35 @@ $('#range-seg').addEventListener('click', (e) => {
 $('#refresh-btn').addEventListener('click', refresh);
 $('#forget-btn').addEventListener('click', () => { setKey(null); showLock(); });
 
+// ——— Deslizar hacia abajo (desde arriba del todo) para recargar ———
+(function pullToRefresh() {
+  const ptr = $('#ptr'), TH = 70, MAX = 110;
+  let y0 = null, d = 0, busy = false;
+  const set = (px) => { ptr.style.setProperty('--pull', px + 'px'); ptr.style.setProperty('--turn', (px / TH) * 300 + 'deg'); };
+  const reset = () => { y0 = null; d = 0; ptr.classList.add('settle'); ptr.classList.remove('show', 'ready'); set(0); };
+  addEventListener('touchstart', (e) => {
+    if (busy || $('#app').hidden || window.scrollY > 0 || e.touches.length !== 1) return;
+    y0 = e.touches[0].clientY; d = 0; ptr.classList.remove('settle');
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { if (d) reset(); else y0 = null; return; }
+    d = Math.min(MAX, dy * 0.55);
+    ptr.classList.add('show'); ptr.classList.toggle('ready', d >= TH); set(d);
+  }, { passive: true });
+  const end = async () => {
+    if (y0 === null) return;
+    if (d < TH) return reset();
+    y0 = null; busy = true;
+    ptr.classList.add('settle', 'loading'); set(TH);
+    await Promise.all([refresh(), new Promise((r) => setTimeout(r, 700))]);
+    ptr.classList.remove('loading'); busy = false; reset();
+  };
+  addEventListener('touchend', end, { passive: true });
+  addEventListener('touchcancel', reset, { passive: true });
+})();
+
 // ——— Activación ———
 function showLock(error = '') { $('#app').hidden = true; $('#lock').hidden = false; $('#lock-error').textContent = error; }
 function start() {
