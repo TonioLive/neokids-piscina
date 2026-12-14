@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#04263a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piscina">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Piscina NeoKids</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="caustics" aria-hidden="true" preserveAspectRatio="none">
+  <filter id="water"><feTurbulence id="turb" type="fractalNoise" baseFrequency="0.009 0.014" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0.62  0 0 0 0 0.95  0 0 0 0 1  0 0 0 -2.2 1.35"/></filter>
+  <rect width="100%" height="100%" filter="url(#water)"/>
+</svg>
+
+<!-- Pantalla de activación (sin clave de datos) -->
+<section id="lock" class="lock" hidden>
+  <div class="lock-card glass">
+    <div class="app-mark" aria-hidden="true"><img src="icons/icon-192.png" alt=""></div>
+    <h1>Piscina NeoKids</h1>
+    <p>Pega el enlace de activación que te dio el script de instalación. Solo hace falta una vez en cada dispositivo.</p>
+    <form id="lock-form">
+      <label class="sr" for="lock-input">Enlace o clave de activación</label>
+      <input id="lock-input" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#k=… o la clave">
+      <div class="row">
+        <button type="button" id="lock-paste" class="btn ghost">Pegar</button>
+        <button type="submit" class="btn primary">Activar</button>
+      </div>
+      <p id="lock-error" class="error" role="alert"></p>
+    </form>
+    <a class="small-link" href="?demo">Ver con datos de ejemplo</a>
+  </div>
+</section>
+
+<div id="app" class="app" hidden>
+  <!-- ESTADO -->
+  <main id="view-estado" class="view" aria-labelledby="hero-title">
+    <header class="hero">
+      <p class="place">Piscina NeoKids</p>
+      <div class="hero-temp" id="hero-temp"><span class="num">—</span><span class="deg">°</span></div>
+      <p class="hero-sub">Agua del vaso</p>
+      <h1 id="hero-title" class="hero-title">Cargando lecturas</h1>
+      <p class="updated" id="updated"></p>
+    </header>
+
+    <div id="stale-banner" class="banner glass warn" hidden></div>
+
+    <section class="tiles" id="tiles" aria-label="Parámetros"></section>
+
+    <section class="group" aria-labelledby="equipos-h">
+      <h2 id="equipos-h" class="group-h">Equipos</h2>
+      <ul class="list glass" id="sources"></ul>
+    </section>
+  </main>
+
+  <!-- HISTORIAL -->
+  <main id="view-historial" class="view" hidden aria-labelledby="hist-h">
+    <header class="page-head"><h1 id="hist-h">Historial</h1><p>Últimas 48 horas. La franja marca el rango correcto.</p></header>
+    <div class="seg glass" role="tablist" id="range-seg">
+      <button role="tab" data-h="6">6 h</button><button role="tab" data-h="24" aria-selected="true">24 h</button><button role="tab" data-h="48">48 h</button>
+    </div>
+    <section id="charts" class="charts"></section>
+  </main>
+
+  <!-- AVISOS -->
+  <main id="view-avisos" class="view" hidden aria-labelledby="avisos-h">
+    <header class="page-head"><h1 id="avisos-h">Avisos</h1><p>Se avisa cuando un equipo deja de responder o un valor sale de su rango durante dos lecturas seguidas, y otra vez cuando se recupera.</p></header>
+    <section class="group" aria-labelledby="inc-h">
+      <h2 id="inc-h" class="group-h">Incidencias</h2>
+      <ul class="list glass" id="incidents"></ul>
+    </section>
+    <section class="group" aria-labelledby="dev-h">
+      <h2 id="dev-h" class="group-h">Este dispositivo</h2>
+      <div class="glass panel" id="push-panel">
+        <p id="push-msg">Comprobando si este dispositivo admite avisos…</p>
+        <button id="push-btn" class="btn primary wide" hidden>Activar avisos</button>
+        <div id="push-code-box" hidden>
+          <p>Copia este código y pégalo como una línea nueva en la variable <b>PUSH_SUBSCRIPTIONS</b> del repositorio. A partir del siguiente ciclo te llegarán los avisos.</p>
+          <textarea id="push-code" class="field code" readonly rows="4"></textarea>
+          <div class="row"><button id="push-copy" class="btn primary">Copiar código</button><a id="push-gh" class="btn ghost" target="_blank" rel="noopener">Abrir GitHub</a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AJUSTES -->
+  <main id="view-ajustes" class="view" hidden aria-labelledby="aj-h">
+    <header class="page-head"><h1 id="aj-h">Ajustes</h1></header>
+    <section class="group" aria-labelledby="pan-h">
+      <h2 id="pan-h" class="group-h">Paneles originales</h2>
+      <ul class="list glass">
+        <li><a class="cell link" href="https://vistapool.es/dashboard" target="_blank" rel="noopener noreferrer"><span>VistaPool</span><small>pH, Redox y filtración</small></a></li>
+        <li><a class="cell link" data-controller-port="8085" target="_blank" rel="noopener noreferrer"><span>Controlador agua</span><small>Puerto 8085</small></a></li>
+        <li><a class="cell link" data-controller-port="8086" target="_blank" rel="noopener noreferrer"><span>Controlador ambiente</span><small>Puerto 8086</small></a></li>
+      </ul>
+    </section>
+    <section class="group" aria-labelledby="mon-h">
+      <h2 id="mon-h" class="group-h">Monitor</h2>
+      <ul class="list glass" id="monitor-info"></ul>
+    </section>
+    <section class="group">
+      <ul class="list glass">
+        <li><button class="cell action" id="refresh-btn">Actualizar ahora</button></li>
+        <li><button class="cell action danger" id="forget-btn">Quitar la clave de este dispositivo</button></li>
+      </ul>
+    </section>
+  </main>
+
+  <nav class="tabbar glass" aria-label="Secciones">
+    <button data-view="estado" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 15c2 0 2-1.6 4.5-1.6S10 15 12 15s2-1.6 4.5-1.6S19 15 21 15M3 19.5c2 0 2-1.6 4.5-1.6S10 19.5 12 19.5s2-1.6 4.5-1.6 2.5 1.6 4.5 1.6M12 3.5s-4 4.4-4 7a4 4 0 0 0 8 0c0-2.6-4-7-4-7z"/></svg><span>Estado</span></button>
+    <button data-view="historial"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><span>Historial</span></button>
+    <button data-view="avisos"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span>Avisos</span><i class="badge" id="badge" hidden></i></button>
+    <button data-view="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
+  </nav>
+</div>
+
+<script src="app.js" type="module"></script>
+</body>
+</html>

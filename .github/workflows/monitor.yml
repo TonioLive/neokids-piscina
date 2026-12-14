@@ -1,0 +1,58 @@
+name: Monitor piscina
+
+on:
+  schedule:
+    - cron: '2-59/10 * * * *'   # cada 10 min, desfasado 2 min del monitor local del XAMPP
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test_push:
+        description: 'Enviar un aviso de prueba a los dispositivos'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Leer equipos y publicar estado cifrado
+        env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          CONTROLLER_HOST: ${{ secrets.CONTROLLER_HOST }}
+          CONTROLLER_USER: ${{ secrets.CONTROLLER_USER }}
+          CONTROLLER_PASSWORD: ${{ secrets.CONTROLLER_PASSWORD }}
+          VISTA_USER: ${{ secrets.VISTA_USER }}
+          VISTA_PASSWORD: ${{ secrets.VISTA_PASSWORD }}
+          VISTA_POOL_ID: ${{ secrets.VISTA_POOL_ID }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          PUSH_SUBSCRIPTIONS: ${{ vars.PUSH_SUBSCRIPTIONS }}
+          TEST_PUSH: ${{ inputs.test_push }}
+        run: node collector/index.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { readController, parsePresentValue, strongPassword } from '../collector/sources/controller.mjs';
+import { parsePool } from '../collector/sources/vistapool.mjs';
+import { evaluate, detectProblems, updateIncidents } from '../collector/rules.mjs';
+import { encrypt, decrypt } from '../collector/crypto.mjs';
+import { parseSubscriptions } from '../collector/push.mjs';
+import { readFileSync } from 'node:fs';
+
+const md5 = (s) => createHash('md5').update(s).digest('hex');
+const config = JSON.parse(readFileSync(new URL('../config/thresholds.json', import.meta.url)));
+
+// Simulador del controlador: valida el login como lo haría el equipo.
+function mockController(port, user, pass, points) {
+  const SID = 'abc123SID', SID2 = 'zz99SID';
+  let loggedOut = false;
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://x');
+      res.setHeader('Set-Cookie', 'PHPSESSID=cookie1; path=/');
+      if (u.pathname === '/standard/login/session.php') return res.end(`<script>onSessionCreated("4194561","${SID}")</script>`);
+      if (u.pathname === '/standard/mainframe.php' && req.method === 'POST') {
+        const f = new URLSearchParams(body);
+        const strong = strongPassword(user, pass);
+        if (f.get('LoginPasswordMD5') !== md5(SID + user + strong) || f.get('LoginUserNameMD5') !== md5(user)) { res.statusCode = 403; return res.end('bad'); }
+        return res.end(`<input type="hidden" name="SessionID" value="${SID2}">`);
+      }
+      if (u.pathname === '/standard/mainframe.php') return res.end('<html></html>');
+      if (u.pathname === '/standard/fastaccesslists/pointsparameterslist.php') {
+        if (u.searchParams.get('Session') !== SID2 || req.headers.cookie !== 'PHPSESSID=cookie1') { res.statusCode = 401; return res.end(); }
+        return res.end(Object.entries(points).map(([p, v]) => `<tr><td><input class="x" value="${v}" name="PresentValue${p}" readonly></td></tr>`).join(''));
+      }
+      if (u.pathname === '/standard/footer/footer.php') { loggedOut = true; return res.end('ok'); }
+      res.statusCode = 404; res.end();
+    });
+  });
+  return new Promise((r) => srv.listen(port, '127.0.0.1', () => r({ srv, loggedOut: () => loggedOut })));
+}
+
+test('controlador: login challenge, lectura y logout', async () => {
+  const w = await mockController(8085, 'SystemAdmin', 'secreto', { 3: '29,99 °C', 2: '30.42 °C' });
+  const a = await mockController(8086, 'SystemAdmin', 'secreto', { 49: '39.66 %rH', 48: '32.45 °C' });
+  try {
+    const water = await readController('water', { host: '127.0.0.1', user: 'SystemAdmin', password: 'secreto' });
+    assert.deepEqual(water.values, { water_temperature: 29.99, water_supply: 30.42 });
+    assert.ok(w.loggedOut());
+    const air = await readController('air', { host: '127.0.0.1', user: 'SystemAdmin', password: 'secreto' });
+    assert.deepEqual(air.values, { humidity: 39.66, air_temperature: 32.45 });
+    await assert.rejects(readController('air', { host: '127.0.0.1', user: 'SystemAdmin', password: 'mal' }), /HTTP 403/);
+  } finally { w.srv.close(); a.srv.close(); }
+});
+
+test('parsePresentValue tolera orden de atributos y errores', () => {
+  assert.equal(parsePresentValue('<input name="PresentValue3" value="-1.5">', 3), -1.5);
+  assert.throws(() => parsePresentValue('<input name="PresentValue4" value="1">', 3), /no está disponible/);
+  assert.throws(() => parsePresentValue('<input name="PresentValue3" value="???">', 3), /no reconocido/);
+});
+
+test('VistaPool: parseo del documento Firestore', () => {
+  const doc = { fields: {
+    main: { mapValue: { fields: { hasPH: { booleanValue: true }, hasRX: { booleanValue: true } } } },
+    modules: { mapValue: { fields: { ph: { mapValue: { fields: { current: { integerValue: '741' } } } }, rx: { mapValue: { fields: { current: { integerValue: '761' } } } } } } },
+    filtration: { mapValue: { fields: { status: { integerValue: '1' } } } },
+    updatedAt: { integerValue: '1797245051' }, present: { booleanValue: true },
+  } };
+  assert.deepEqual(parsePool(doc), { values: { ph: 7.41, rx: 761, filtration: 'Encendida' }, source_time: 1797245051, device_online: true });
+});
+
+test('reglas: rango, desconexión e incidencias con recuperación', () => {
+  const now = 1797245100;
+  const src = (values, extra = {}) => ({ ok: true, values, updated_at: now, checked_at: now, source_time: now, device_online: true, ...extra });
+  let d = evaluate(config, { water: src({ water_temperature: 29.99, water_supply: 30.4 }), air: src({ humidity: 39.6, air_temperature: 32.4 }), vista: src({ ph: 7.41, rx: 761, filtration: 'Encendida' }) }, now);
+  assert.equal(d.state, 'ok'); assert.equal(d.counts.ok, 5);
+  d = evaluate(config, { water: src({ water_temperature: 27.1 }), air: src({}, { ok: false, error: 'tiempo agotado' }), vista: src({ ph: 7.41, rx: 761 }) }, now);
+  assert.equal(d.metrics.water_temperature.state, 'low');
+  assert.equal(d.sources.air.state, 'offline');
+  const p = detectProblems(d);
+  assert.ok(p['metric:water_temperature'] && p['src:air']);
+  let r = updateIncidents({}, p, now);
+  assert.equal(r.events.filter((e) => e.type === 'open').length, 2);
+  r = updateIncidents(r.incidents, p, now + 600);
+  assert.equal(r.events.length, 0, 'no repite avisos');
+  r = updateIncidents(r.incidents, {}, now + 1200);
+  assert.equal(r.events.filter((e) => e.type === 'resolved').length, 2);
+});
+
+test('cifrado AES-GCM ida y vuelta', () => {
+  const k = Buffer.alloc(32, 7).toString('base64url');
+  const box = encrypt({ a: 1, t: 'ñ' }, k);
+  assert.deepEqual(decrypt(box, k), { a: 1, t: 'ñ' });
+  assert.throws(() => decrypt(box, Buffer.alloc(32, 8).toString('base64url')));
+});
+
+test('códigos de dispositivo', () => {
+  const code = 'NKP1.' + Buffer.from(JSON.stringify({ endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'a', auth: 'b' } })).toString('base64url');
+  assert.equal(parseSubscriptions(`${code}\nbasura\n`).length, 1);
+});

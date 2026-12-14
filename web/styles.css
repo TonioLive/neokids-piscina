@@ -1,0 +1,173 @@
+/* Piscina NeoKids — liquid glass sobre agua profunda */
+:root {
+  --abyss: #021a2b;
+  --deep: #04324c;
+  --lagoon: #0b6f8c;
+  --caustic: #8ff0f7;
+  --ink: #f4fbff;
+  --ink-2: rgba(232, 246, 255, .72);
+  --ink-3: rgba(232, 246, 255, .5);
+  --ok: #63e6b0;
+  --warn: #ffc15e;
+  --bad: #ff7a70;
+  --info: #9fc4ff;
+  --glass-fill: linear-gradient(150deg, rgba(255,255,255,.20), rgba(255,255,255,.06) 55%, rgba(255,255,255,.10));
+  --glass-edge: rgba(255,255,255,.34);
+  --r-xl: 30px; --r-l: 24px; --r-m: 16px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--abyss); }
+body {
+  margin: 0; min-height: 100dvh; font-family: var(--font); color: var(--ink);
+  background:
+    radial-gradient(120% 70% at 50% -10%, #1aa3bd 0%, rgba(11,111,140,.6) 35%, transparent 70%),
+    radial-gradient(90% 60% at 100% 100%, rgba(9,80,120,.9), transparent 70%),
+    linear-gradient(180deg, var(--lagoon) 0%, var(--deep) 45%, var(--abyss) 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1;
+  overscroll-behavior-y: none;
+}
+.caustics { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .22; mix-blend-mode: screen; z-index: 0; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* —— Material de vidrio —— */
+.glass {
+  position: relative; isolation: isolate;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-l);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 1px rgba(255,255,255,.12),
+    inset 0 0 22px rgba(143,240,247,.06),
+    0 18px 40px -18px rgba(0,12,24,.7);
+}
+.glass::before { /* reflejo especular */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(120% 60% at 12% 0%, rgba(255,255,255,.22), transparent 45%);
+}
+
+/* —— Layout —— */
+.app { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: calc(var(--safe-t) + 12px) 16px calc(var(--safe-b) + 110px); }
+.view { animation: none; }
+
+/* —— Hero: la lámina de agua —— */
+.hero { text-align: center; padding: 34px 0 26px; }
+.place { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .01em; color: var(--ink-2); }
+.hero-temp { display: inline-flex; align-items: flex-start; margin: 2px 0 0 18px; line-height: .9; }
+.hero-temp .num { font-size: clamp(96px, 28vw, 132px); font-weight: 200; letter-spacing: -.045em; text-shadow: 0 6px 40px rgba(143,240,247,.35); }
+.hero-temp .deg { font-size: clamp(56px, 15vw, 76px); font-weight: 200; opacity: .85; }
+.hero-sub { margin: 4px 0 0; color: var(--ink-2); font-size: 15px; }
+.hero-title { margin: 14px 0 0; font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+.hero-title::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 9px; vertical-align: 2px; background: var(--state, var(--ink-3)); box-shadow: 0 0 12px var(--state, transparent); }
+[data-state="ok"] { --state: var(--ok); }
+[data-state="attention"], [data-state="low"], [data-state="high"] { --state: var(--bad); }
+[data-state="unknown"], [data-state="stale"], [data-state="missing"] { --state: var(--warn); }
+[data-state="offline"] { --state: var(--bad); }
+[data-state="info"] { --state: var(--info); }
+[data-state="current"] { --state: var(--ok); }
+.updated { margin: 6px 0 0; font-size: 13px; color: var(--ink-3); }
+
+.banner { padding: 14px 16px; margin: 0 0 14px; font-size: 14px; line-height: 1.4; border-color: rgba(255,193,94,.55); }
+.banner.warn { background: linear-gradient(150deg, rgba(255,193,94,.22), rgba(255,193,94,.06)); }
+
+/* —— Tiles: tamaños según importancia —— */
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.tile { padding: 14px 16px 14px; min-height: 168px; display: flex; flex-direction: column; border-radius: var(--r-xl); }
+.tile.wide { grid-column: span 2; min-height: 0; }
+.tile.wide .spark { height: 44px; }
+.tile-head { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.tile-head svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tile-value { margin-top: 8px; font-size: 40px; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
+.tile-value small { font-size: 17px; font-weight: 500; letter-spacing: 0; margin-left: 3px; color: var(--ink-2); }
+.tile-state { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--state, var(--ink-2)); }
+.tile-range { margin-top: auto; padding-top: 14px; }
+.track { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); }
+.track .band { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, rgba(99,230,176,.55), rgba(99,230,176,.85)); }
+.track .dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 3px solid var(--state, #fff); box-shadow: 0 0 0 3px rgba(2,26,43,.35), 0 2px 8px rgba(0,0,0,.4); }
+.track-legend { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--ink-3); }
+.spark { width: 100%; height: 34px; margin-top: 10px; overflow: visible; }
+.spark path { fill: none; stroke: rgba(232,246,255,.85); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.spark .area { fill: rgba(143,240,247,.12); stroke: none; }
+
+.tile.filtration { flex-direction: row; min-height: 0; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; }
+.filtration b { font-size: 17px; font-weight: 600; }
+.pump { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; padding: 7px 14px 7px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.pump::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--state, var(--ink-3)); box-shadow: 0 0 10px var(--state, transparent); }
+
+/* —— Listas agrupadas tipo Ajustes de iOS —— */
+.group { margin-top: 26px; }
+.group-h { margin: 0 0 8px 18px; font-size: 13px; font-weight: 500; color: var(--ink-3); letter-spacing: .01em; }
+.list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.list li + li { border-top: 1px solid rgba(255,255,255,.12); margin-left: 16px; }
+.list li + li .cell { padding-left: 0; }
+.cell { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; width: 100%; color: inherit; text-decoration: none; font: inherit; font-size: 16px; background: none; border: 0; text-align: left; }
+.cell small { color: var(--ink-3); font-size: 14px; text-align: right; }
+.cell .lhs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cell .lhs small { text-align: left; }
+.cell .status { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.cell .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--state, var(--ink-3)); box-shadow: 0 0 8px var(--state, transparent); }
+.cell.link::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--ink-3); border-top: 2px solid var(--ink-3); transform: rotate(45deg); flex: none; }
+.cell.link span { flex: 1; }
+.cell.action { justify-content: center; color: var(--caustic); font-weight: 500; cursor: pointer; }
+.cell.danger { color: var(--bad); }
+.empty { padding: 16px; color: var(--ink-2); font-size: 15px; }
+
+/* —— Páginas secundarias —— */
+.page-head { padding: 26px 4px 8px; }
+.page-head h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+.page-head p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; max-width: 60ch; }
+.panel { padding: 16px; font-size: 15px; line-height: 1.45; }
+.panel p { margin: 0 0 12px; }
+.seg { display: flex; padding: 3px; border-radius: 12px; margin: 14px 0; }
+.seg button { flex: 1; padding: 7px 0; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.seg button[aria-selected="true"] { background: rgba(255,255,255,.22); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.charts { display: grid; gap: 12px; }
+.chart { padding: 14px 14px 10px; }
+.chart h3 { margin: 0; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; }
+.chart h3 small { color: var(--ink-3); font-weight: 500; }
+.chart svg { width: 100%; height: 120px; margin-top: 8px; display: block; overflow: visible; }
+.chart .grid { stroke: rgba(255,255,255,.1); stroke-width: 1; }
+.chart .okband { fill: rgba(99,230,176,.13); }
+.chart .line { fill: none; stroke: var(--caustic); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.chart .axis { fill: var(--ink-3); font-size: 10px; }
+
+/* —— Controles —— */
+.btn { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; background: rgba(255,255,255,.1); }
+.btn.primary { background: linear-gradient(180deg, #5fe3f0, #1fa9c4); color: #022437; border-color: rgba(255,255,255,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 8px 20px -8px rgba(31,169,196,.8); }
+.btn.wide { width: 100%; }
+.btn:disabled { opacity: .5; }
+.row { display: flex; gap: 10px; margin-top: 12px; }
+.row .btn { flex: 1; }
+.field { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.28); background: rgba(2,26,43,.35); color: var(--ink); font: inherit; font-size: 16px; }
+.field.code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; resize: none; word-break: break-all; }
+:focus-visible { outline: 2px solid var(--caustic); outline-offset: 2px; }
+.error { color: var(--bad); min-height: 1.2em; font-size: 14px; margin: 10px 0 0; }
+
+/* —— Tab bar flotante —— */
+.tabbar { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 12px); display: flex; gap: 2px; padding: 6px; border-radius: 999px; width: min(420px, calc(100% - 28px)); }
+.tabbar button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: background .25s, color .25s; }
+.tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button[aria-current="page"] { color: var(--caustic); background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.badge { position: absolute; top: 3px; right: calc(50% - 20px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-style: normal; line-height: 17px; text-align: center; }
+
+/* —— Activación —— */
+.lock { position: relative; z-index: 1; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.lock-card { width: min(420px, 100%); padding: 28px 22px 22px; text-align: center; border-radius: var(--r-xl); }
+.lock-card h1 { margin: 14px 0 6px; font-size: 26px; font-weight: 700; }
+.lock-card p { margin: 0 0 18px; color: var(--ink-2); line-height: 1.45; font-size: 15px; }
+.app-mark img { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.small-link { display: inline-block; margin-top: 14px; color: var(--ink-3); font-size: 13px; }
+
+@media (min-width: 640px) {
+  .tiles { grid-template-columns: repeat(3, 1fr); }
+  .tile.wide { grid-column: span 3; }
+}
+@media (prefers-reduced-motion: reduce) { .caustics { display: none; } }

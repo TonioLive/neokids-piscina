@@ -1,0 +1,65 @@
+// Controladores de clima/agua (puertos 8085 y 8086). Solo lectura: login, leer lista de puntos, logout.
+// Protocolo idéntico a pool_controller() de gestion/piscina/connector.php.
+import { createHash } from 'node:crypto';
+import { http, CookieJar } from '../http.mjs';
+
+const md5 = (s) => createHash('md5').update(s).digest('hex');
+
+export const CONTROLLERS = {
+  water: { port: 8085, objectId: '2252341265', points: { water_temperature: 3, water_supply: 2 } },
+  air:   { port: 8086, objectId: '2252341267', points: { humidity: 49, air_temperature: 48 } },
+};
+
+export function strongPassword(user, password) {
+  let strong = md5(md5(password) + user);
+  for (let i = 0; i < 50; i++) strong = md5(strong);
+  return strong;
+}
+
+export function parsePresentValue(html, point) {
+  const tag = html.match(new RegExp(`<input[^>]*name\\s*=\\s*["']PresentValue${Number(point)}["'][^>]*>`, 'i'));
+  if (!tag) throw new Error('La lectura del sensor no está disponible.');
+  const val = tag[0].match(/value\s*=\s*["']([^"']*)["']/i);
+  const num = val && val[1].match(/^\s*(-?\d+(?:[.,]\d+)?)/);
+  if (!num) throw new Error('Formato de sensor no reconocido.');
+  return parseFloat(num[1].replace(',', '.'));
+}
+
+export async function readController(source, { host, user, password }) {
+  const def = CONTROLLERS[source];
+  if (!def) throw new Error('Fuente no válida.');
+  const base = `http://${host}:${def.port}`;
+  const jar = new CookieJar();
+  let sid = '';
+  try {
+    await http(`${base}/standard/mainframe.php`, { jar });
+    const challenge = await http(`${base}/standard/login/session.php`, { jar });
+    const m = challenge.match(/onSessionCreated\s*\(\s*"4194561"\s*,\s*"([a-zA-Z0-9]+)"/);
+    if (!m) throw new Error('El controlador no ha abierto una sesión de lectura.');
+    sid = m[1];
+    const strong = strongPassword(user, password);
+    const auth = await http(`${base}/standard/mainframe.php`, {
+      jar,
+      post: {
+        SessionID: sid, LocaleID: '1034', LoginSessionID: sid,
+        LoginUserNameMD5: md5(user), LoginPasswordMD5: md5(sid + user + strong),
+        LoginStrongPassword: strong, LoginCommand: 'Login', LoginUserName: '', LoginPassword: '',
+      },
+    });
+    const s2 = auth.match(/name="SessionID"\s+value="([a-zA-Z0-9]+)"/);
+    if (s2) sid = s2[1];
+    const html = await http(
+      `${base}/standard/fastaccesslists/pointsparameterslist.php?Locale=1034&ObjectID=${def.objectId}&Node=2&PointinName=0&Session=${encodeURIComponent(sid)}`,
+      { jar },
+    );
+    const values = {};
+    for (const [key, point] of Object.entries(def.points)) values[key] = parsePresentValue(html, point);
+    return { values, source_time: null };
+  } finally {
+    if (sid) {
+      try {
+        await http(`${base}/standard/footer/footer.php`, { jar, post: { SessionID: sid, OldSessionID: sid, LocaleID: '1034', Command: 'Logout' } });
+      } catch { /* cierre best-effort */ }
+    }
+  }
+}

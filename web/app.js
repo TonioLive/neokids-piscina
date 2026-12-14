@@ -1,0 +1,266 @@
+// Piscina NeoKids — PWA. Descifra data/status.enc.json con la clave guardada en el dispositivo.
+const KEY_STORE = 'nk-data-key';
+const REPO = 'TonioLive/neokids-piscina';
+const $ = (s) => document.querySelector(s);
+const nf = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const demo = new URLSearchParams(location.search).has('demo');
+let data = null, hours = 24, timer = null;
+
+const ICONS = {
+  drop: '<path d="M12 3s-6 6.5-6 10.5a6 6 0 0 0 12 0C18 9.5 12 3 12 3z"/>',
+  thermo: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
+  humidity: '<path d="M7 4s-3.5 4-3.5 6.5a3.5 3.5 0 0 0 7 0C10.5 8 7 4 7 4zM16.5 10s-4 4.4-4 7a4 4 0 0 0 8 0c0-2.6-4-7-4-7z"/>',
+  ph: '<path d="M9 3h6M10 3v6.5L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-9.5V3"/><path d="M7.5 15h9"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  flow: '<path d="M3 8h12a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h9"/>',
+};
+
+// ——— Clave y descifrado ———
+const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+function extractKey(text) {
+  const t = (text || '').trim();
+  const m = t.match(/[#&?]k=([A-Za-z0-9_-]{43})/) || t.match(/^([A-Za-z0-9_-]{43})$/);
+  return m ? m[1] : null;
+}
+async function decryptBox(box, k) {
+  const key = await crypto.subtle.importKey('raw', b64u(k), 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u(box.iv) }, key, b64u(box.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+const getKey = () => { try { return localStorage.getItem(KEY_STORE); } catch { return null; } };
+const setKey = (k) => { try { k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE); } catch { /* modo privado */ } };
+
+// ——— Carga ———
+async function load() {
+  if (demo) return (await import('./demo.js')).demoData();
+  const r = await fetch(`data/status.enc.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (r.status === 404) throw Object.assign(new Error('Todavía no hay lecturas publicadas. El primer ciclo del monitor tarda unos minutos.'), { soft: true });
+  if (!r.ok) throw new Error(`No se pueden descargar las lecturas (HTTP ${r.status}).`);
+  try { return await decryptBox(await r.json(), getKey()); }
+  catch { throw Object.assign(new Error('La clave de este dispositivo no abre las lecturas. Vuelve a activarlo con el enlace actual.'), { badKey: true }); }
+}
+
+async function refresh() {
+  try {
+    data = await load();
+    render();
+  } catch (e) {
+    if (e.badKey) { setKey(null); return showLock(e.message); }
+    $('#hero-title').textContent = e.soft ? 'Esperando la primera lectura' : 'Sin conexión con el monitor';
+    $('#updated').textContent = e.message;
+  }
+}
+
+// ——— Utilidades ———
+const ago = (ts) => {
+  if (!ts) return 'sin registro';
+  const m = Math.round((Date.now() / 1000 - ts) / 60);
+  if (m < 1) return 'ahora mismo';
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `hace ${h} h ${m % 60 ? `${m % 60} min` : ''}`.trim() : new Date(ts * 1000).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+};
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html) e.innerHTML = html; return e; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function series(key, h) {
+  const since = Date.now() / 1000 - h * 3600;
+  return (data.history || []).filter((p) => p.at >= since && typeof p.v?.[key] === 'number').map((p) => [p.at, p.v[key]]);
+}
+
+function sparkPath(pts, w = 100, h = 30) {
+  if (pts.length < 2) return { line: '', area: '' };
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs); let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (y1 - y0 < 1e-6) { y0 -= 1; y1 += 1; }
+  const P = pts.map(([x, y]) => [((x - x0) / (x1 - x0 || 1)) * w, h - ((y - y0) / (y1 - y0)) * h]);
+  const line = 'M' + P.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join(' L');
+  return { line, area: `${line} L${w} ${h} L0 ${h} Z` };
+}
+
+// ——— Render principal ———
+function render() {
+  const d = data;
+  const water = d.metrics.water_temperature;
+  $('#hero-temp .num').textContent = water?.value == null ? '—' : nf1.format(water.value);
+  const ht = $('#hero-title');
+  ht.textContent = d.title; ht.dataset.state = d.state;
+  $('#updated').textContent = `Actualizado ${ago(d.generated_at)}`;
+  // La dirección de los controladores solo viaja dentro de los datos cifrados (no está en el repo).
+  for (const a of document.querySelectorAll('[data-controller-port]')) {
+    if (d.controller_host) a.href = `http://${d.controller_host}:${a.dataset.controllerPort}/standard/default.php`;
+  }
+
+  const late = Date.now() / 1000 - d.generated_at > (d.interval_minutes * 3 + 5) * 60;
+  const banner = $('#stale-banner');
+  banner.hidden = !late;
+  if (late) banner.textContent = `El monitor no publica lecturas desde ${ago(d.generated_at)}. Revisa la pestaña Actions del repositorio.`;
+
+  // Tiles
+  const tiles = $('#tiles'); tiles.replaceChildren();
+  const order = ['ph', 'rx', 'air_temperature', 'humidity', 'water_supply'];
+  for (const key of order) {
+    const m = d.metrics[key]; if (!m) continue;
+    const t = el('article', { class: m.monitored ? 'tile glass' : 'tile glass wide', 'data-state': m.state, 'aria-label': `${m.title}: ${m.value == null ? 'sin lectura' : nf.format(m.value) + ' ' + m.unit}, ${m.label}` });
+    const unit = m.unit === 'pH' ? '' : `<small>${esc(m.unit)}</small>`;
+    const s = sparkPath(series(key, 24));
+    let range = '';
+    if (m.monitored) {
+      const span = m.scale_max - m.scale_min;
+      const lo = clamp((m.min - m.scale_min) / span) * 100, hi = clamp((m.max - m.scale_min) / span) * 100;
+      const pos = m.value == null ? null : clamp((m.value - m.scale_min) / span) * 100;
+      range = `<div class="tile-range"><div class="track"><span class="band" data-l="${lo}" data-w="${hi - lo}"></span>${pos == null ? '' : `<span class="dot" data-l="${pos}"></span>`}</div><div class="track-legend"><span>${nf.format(m.min)}</span><span>${nf.format(m.max)}</span></div></div>`;
+    } else {
+      range = `<div class="tile-range"><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><path class="area" d="${s.area}"/><path d="${s.line}"/></svg></div>`;
+    }
+    t.innerHTML = `<div class="tile-head"><svg viewBox="0 0 24 24">${ICONS[m.icon] || ''}</svg>${esc(m.short)}</div>
+      <div class="tile-value">${m.value == null ? '—' : nf.format(m.value)}${unit}</div>
+      <div class="tile-state">${esc(m.label)}</div>${range}`;
+    tiles.append(t);
+  }
+  for (const b of tiles.querySelectorAll('[data-l]')) { b.style.left = b.dataset.l + '%'; if (b.dataset.w) b.style.width = b.dataset.w + '%'; }
+
+  const f = el('article', { class: 'tile glass wide filtration', 'data-state': d.filtration.state === 'current' ? (d.filtration.value === 'Encendida' ? 'ok' : 'unknown') : d.filtration.state });
+  f.innerHTML = `<b>Filtración</b><span class="pump">${esc(d.filtration.value)}</span>`;
+  tiles.prepend(f);
+
+  // Equipos
+  const src = $('#sources'); src.replaceChildren();
+  for (const s of Object.values(d.sources)) {
+    const li = el('li');
+    li.innerHTML = `<div class="cell" data-state="${s.state}"><div class="lhs"><span>${esc(s.name)}</span><small>${s.error ? esc(s.error) : 'Último dato ' + ago(s.time)}</small></div><span class="status">${esc(s.label)}</span></div>`;
+    src.append(li);
+  }
+
+  renderIncidents(); renderHistory(); renderMonitor();
+}
+
+function renderIncidents() {
+  const list = $('#incidents'); list.replaceChildren();
+  const all = data.incidents || [];
+  const active = all.filter((i) => i.active);
+  const badge = $('#badge'); badge.hidden = !active.length; badge.textContent = active.length;
+  if (!all.length) { list.append(el('li', {}, '<p class="empty">Sin incidencias en los últimos 7 días.</p>')); return; }
+  for (const i of all.slice(0, 20)) {
+    const when = i.active ? `Desde ${ago(i.since)}` : `Resuelta ${ago(i.resolved)}`;
+    list.append(el('li', {}, `<div class="cell" data-state="${i.active ? 'attention' : 'ok'}"><div class="lhs"><span>${esc(i.name)}</span><small>${esc(i.reason)}</small></div><span class="status">${when}</span></div>`));
+  }
+}
+
+function renderHistory() {
+  const box = $('#charts'); box.replaceChildren();
+  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'water_supply']) {
+    const m = data.metrics[key]; if (!m) continue;
+    const pts = series(key, hours);
+    const card = el('article', { class: 'chart glass' });
+    if (pts.length < 2) { card.innerHTML = `<h3>${esc(m.title)}</h3><p class="empty">Aún no hay suficientes lecturas.</p>`; box.append(card); continue; }
+    const W = 300, H = 100;
+    const ys = pts.map((p) => p[1]);
+    let y0 = Math.min(...ys, m.min ?? Infinity), y1 = Math.max(...ys, m.max ?? -Infinity);
+    const pad = (y1 - y0) * 0.15 || 1; y0 -= pad; y1 += pad;
+    const x0 = Date.now() / 1000 - hours * 3600, x1 = Date.now() / 1000;
+    const X = (t) => ((t - x0) / (x1 - x0)) * W, Y = (v) => H - ((v - y0) / (y1 - y0)) * H;
+    const line = 'M' + pts.map(([t, v]) => `${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(' L');
+    const band = m.monitored ? `<rect class="okband" x="0" width="${W}" y="${Y(m.max)}" height="${Y(m.min) - Y(m.max)}"/>` : '';
+    const ticks = [0, 0.5, 1].map((f) => { const t = x0 + f * (x1 - x0); return `<text class="axis" x="${f * W}" y="${H + 14}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${f === 1 ? 'ahora' : new Date(t * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</text>`; }).join('');
+    const last = pts[pts.length - 1][1];
+    card.innerHTML = `<h3>${esc(m.title)}<small>${nf.format(Math.min(...ys))}–${nf.format(Math.max(...ys))} ${esc(m.unit)}</small></h3>
+      <svg viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none" role="img" aria-label="${esc(m.title)}: último valor ${nf.format(last)} ${esc(m.unit)}">${band}<line class="grid" x1="0" x2="${W}" y1="${H}" y2="${H}"/><path class="line" d="${line}"/>${ticks}</svg>`;
+    box.append(card);
+  }
+}
+
+function renderMonitor() {
+  const ul = $('#monitor-info');
+  const rows = [
+    ['Última publicación', ago(data.generated_at)],
+    ['Frecuencia', `cada ${data.interval_minutes} min`],
+    ['Dispositivos con avisos', String(data.devices ?? 0)],
+    ['Modo', demo ? 'Datos de ejemplo' : 'Lecturas reales cifradas'],
+  ];
+  ul.innerHTML = rows.map(([a, b]) => `<li><div class="cell"><span>${esc(a)}</span><small>${esc(b)}</small></div></li>`).join('');
+}
+
+// ——— Avisos push ———
+async function setupPush() {
+  const msg = $('#push-msg'), btn = $('#push-btn');
+  if (demo) { msg.textContent = 'Los avisos no se activan en el modo de ejemplo.'; return; }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    msg.textContent = /iPhone|iPad/.test(navigator.userAgent) && !standalone
+      ? 'En iPhone, pulsa Compartir y «Añadir a pantalla de inicio». Abre la app desde ese icono y vuelve aquí para activar los avisos.'
+      : 'Este navegador no admite avisos.';
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) return showCode(existing);
+  if (!data?.vapid_public_key) { msg.textContent = 'Falta configurar las claves de avisos en el repositorio (VAPID_PUBLIC_KEY).'; return; }
+  msg.textContent = 'Recibe un aviso cuando algo falle, aunque la app esté cerrada.';
+  btn.hidden = false;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== 'granted') throw new Error('Permite las notificaciones para esta app en Ajustes del iPhone.');
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.vapid_public_key) });
+      btn.hidden = true; showCode(sub);
+    } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+  };
+}
+function showCode(sub) {
+  const j = sub.toJSON();
+  const code = 'NKP1.' + btoa(JSON.stringify({ endpoint: j.endpoint, keys: j.keys })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  $('#push-msg').textContent = 'Avisos permitidos en este dispositivo.';
+  $('#push-code').value = code;
+  $('#push-gh').href = `https://github.com/${REPO}/settings/variables/actions`;
+  $('#push-code-box').hidden = false;
+  $('#push-copy').onclick = async () => { try { await navigator.clipboard.writeText(code); $('#push-copy').textContent = 'Copiado'; } catch { $('#push-code').select(); } };
+}
+
+// ——— Navegación ———
+function go(view) {
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${view}`;
+  for (const b of document.querySelectorAll('.tabbar button')) {
+    if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  scrollTo({ top: 0 });
+  if (view === 'avisos') setupPush().catch(() => {});
+}
+document.querySelector('.tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.view); });
+$('#range-seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  hours = Number(b.dataset.h);
+  for (const x of $('#range-seg').children) x.setAttribute('aria-selected', String(x === b));
+  if (data) renderHistory();
+});
+$('#refresh-btn').addEventListener('click', refresh);
+$('#forget-btn').addEventListener('click', () => { setKey(null); showLock(); });
+
+// ——— Activación ———
+function showLock(error = '') { $('#app').hidden = true; $('#lock').hidden = false; $('#lock-error').textContent = error; }
+function start() {
+  $('#lock').hidden = true; $('#app').hidden = false;
+  refresh(); clearInterval(timer); timer = setInterval(refresh, 60000);
+}
+$('#lock-paste').addEventListener('click', async () => { try { $('#lock-input').value = await navigator.clipboard.readText(); } catch { $('#lock-input').focus(); } });
+$('#lock-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const k = extractKey($('#lock-input').value);
+  if (!k) { $('#lock-error').textContent = 'Eso no parece un enlace de activación. Debe terminar en #k= seguido de 43 caracteres.'; return; }
+  setKey(k); start();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden) refresh(); });
+
+// La clave puede llegar en el fragmento (#k=…): nunca viaja al servidor. Se guarda y se borra de la URL.
+const fromHash = extractKey(location.hash);
+if (fromHash) { setKey(fromHash); history.replaceState(null, '', location.pathname + location.search); }
+if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (demo || getKey()) start(); else showLock();
+
+// Cáusticas: único movimiento ambiental, lento. Se desactiva con «reducir movimiento».
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const turb = document.getElementById('turb'); let t = 0;
+  setInterval(() => { if (document.hidden) return; t += 0.02; turb.setAttribute('baseFrequency', `${(0.009 + Math.sin(t) * 0.0015).toFixed(5)} ${(0.014 + Math.cos(t * 0.8) * 0.002).toFixed(5)}`); }, 120);
+}

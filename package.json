@@ -1,0 +1,16 @@
+{
+  "name": "neokids-piscina",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Monitor de la piscina NeoKids: colector en GitHub Actions + PWA en GitHub Pages",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "collect": "node collector/index.mjs",
+    "test": "node --test test/*.test.mjs",
+    "keys": "node scripts/generate-keys.mjs"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

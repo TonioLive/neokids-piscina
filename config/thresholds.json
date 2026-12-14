@@ -1,0 +1,18 @@
+{
+  "_info": "Rangos objetivo de la piscina. Edita min/max y haz commit: el siguiente ciclo ya los aplica. min/max null = solo informativo (sin alertas).",
+  "interval_minutes": 10,
+  "stale_minutes": 20,
+  "metrics": {
+    "water_temperature": { "title": "Temperatura del agua", "short": "Agua", "unit": "°C", "source": "water", "detail": "Retorno del vaso", "min": 29, "max": 30.5, "scale_min": 25, "scale_max": 35, "icon": "drop" },
+    "air_temperature": { "title": "Temperatura ambiente", "short": "Aire", "unit": "°C", "source": "air", "detail": "Retorno de aire", "min": 28, "max": 34, "scale_min": 20, "scale_max": 40, "icon": "thermo" },
+    "humidity": { "title": "Humedad ambiente", "short": "Humedad", "unit": "%", "source": "air", "detail": "Retorno de aire", "min": 35, "max": 65, "scale_min": 0, "scale_max": 100, "icon": "humidity" },
+    "ph": { "title": "pH del agua", "short": "pH", "unit": "pH", "source": "vista", "detail": "Sonda VistaPool", "min": 7.2, "max": 8.0, "scale_min": 6, "scale_max": 9, "icon": "ph" },
+    "rx": { "title": "Desinfección · Redox", "short": "Redox", "unit": "mV", "source": "vista", "detail": "Potencial de oxidación", "min": 680, "max": 780, "scale_min": 500, "scale_max": 900, "icon": "bolt" },
+    "water_supply": { "title": "Impulsión de agua", "short": "Impulsión", "unit": "°C", "source": "water", "detail": "Sonda de impulsión", "min": null, "max": null, "scale_min": 20, "scale_max": 40, "icon": "flow" }
+  },
+  "sources": {
+    "water": "Agua y calefacción",
+    "air": "Ambiente y deshumidificación",
+    "vista": "Tratamiento del agua · VistaPool"
+  }
+}
