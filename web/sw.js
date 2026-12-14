@@ -1,5 +1,5 @@
 // Service worker: app shell offline + avisos push. Las lecturas siempre van a red.
-const CACHE = 'nk-piscina-v1';
+const CACHE = 'nk-piscina-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

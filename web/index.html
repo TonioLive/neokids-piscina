@@ -28,13 +28,14 @@
   <div class="lock-card glass">
     <div class="app-mark" aria-hidden="true"><img src="icons/icon-192.png" alt=""></div>
     <h1>Piscina NeoKids</h1>
-    <p>Pega el enlace de activación que te dio el script de instalación. Solo hace falta una vez en cada dispositivo.</p>
+    <p>Escribe la contraseña de la piscina. Solo hace falta una vez en cada dispositivo.</p>
     <form id="lock-form">
-      <label class="sr" for="lock-input">Enlace o clave de activación</label>
-      <input id="lock-input" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#k=… o la clave">
+      <input type="text" name="username" value="Piscina NeoKids" autocomplete="username" hidden>
+      <label class="sr" for="lock-input">Contraseña</label>
+      <input id="lock-input" class="field" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Contraseña">
       <div class="row">
         <button type="button" id="lock-paste" class="btn ghost">Pegar</button>
-        <button type="submit" class="btn primary">Activar</button>
+        <button type="submit" id="lock-submit" class="btn primary">Entrar</button>
       </div>
       <p id="lock-error" class="error" role="alert"></p>
     </form>

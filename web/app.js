@@ -28,6 +28,18 @@ async function decryptBox(box, k) {
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u(box.iv) }, key, b64u(box.ct));
   return JSON.parse(new TextDecoder().decode(plain));
 }
+// Contraseña → clave de datos: key.json guarda la DATA_KEY cifrada con una clave derivada (PBKDF2).
+async function keyFromPassword(password) {
+  const r = await fetch(`key.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('La entrada con contraseña no está configurada. Usa el enlace de activación.');
+  const w = await r.json();
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  const kek = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64u(w.salt), iterations: w.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u(w.iv) }, kek, b64u(w.ct));
+    return new TextDecoder().decode(plain);
+  } catch { throw new Error('Contraseña incorrecta.'); }
+}
 const getKey = () => { try { return localStorage.getItem(KEY_STORE); } catch { return null; } };
 const setKey = (k) => { try { k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE); } catch { /* modo privado */ } };
 
@@ -38,7 +50,7 @@ async function load() {
   if (r.status === 404) throw Object.assign(new Error('Todavía no hay lecturas publicadas. El primer ciclo del monitor tarda unos minutos.'), { soft: true });
   if (!r.ok) throw new Error(`No se pueden descargar las lecturas (HTTP ${r.status}).`);
   try { return await decryptBox(await r.json(), getKey()); }
-  catch { throw Object.assign(new Error('La clave de este dispositivo no abre las lecturas. Vuelve a activarlo con el enlace actual.'), { badKey: true }); }
+  catch { throw Object.assign(new Error('La clave de este dispositivo no abre las lecturas. Vuelve a entrar con la contraseña.'), { badKey: true }); }
 }
 
 async function refresh() {
@@ -245,11 +257,19 @@ function start() {
   refresh(); clearInterval(timer); timer = setInterval(refresh, 60000);
 }
 $('#lock-paste').addEventListener('click', async () => { try { $('#lock-input').value = await navigator.clipboard.readText(); } catch { $('#lock-input').focus(); } });
-$('#lock-form').addEventListener('submit', (e) => {
+$('#lock-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const k = extractKey($('#lock-input').value);
-  if (!k) { $('#lock-error').textContent = 'Eso no parece un enlace de activación. Debe terminar en #k= seguido de 43 caracteres.'; return; }
-  setKey(k); start();
+  const value = $('#lock-input').value;
+  if (!value.trim()) { $('#lock-error').textContent = 'Escribe la contraseña.'; return; }
+  const btn = $('#lock-submit');
+  btn.disabled = true; $('#lock-error').textContent = '';
+  try {
+    setKey(extractKey(value) || await keyFromPassword(value));
+    $('#lock-input').value = '';
+    start();
+  } catch (err) {
+    $('#lock-error').textContent = err.message;
+  } finally { btn.disabled = false; }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden) refresh(); });
 

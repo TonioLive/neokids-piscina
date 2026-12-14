@@ -32,6 +32,17 @@ gh repo create TonioLive/neokids-piscina --public --source . --push
 3. Abre ese enlace en el iPhone con Safari, pulsa **Compartir → Añadir a pantalla de inicio** y abre la app desde el icono. Si te pide la clave, pega el enlace.
 4. Para activar los avisos, ve a **Avisos → Activar avisos → Copiar código** y pégalo como una línea nueva en la variable `PUSH_SUBSCRIPTIONS` (en *Settings → Secrets and variables → Actions → Variables*). Para probarlo, ve a **Actions → Monitor piscina → Run workflow** y marca «Enviar un aviso de prueba».
 
+## Entrar con contraseña
+
+En vez del enlace de activación se puede escribir una contraseña sencilla. `web/key.json` guarda la clave de datos cifrada con esa contraseña (PBKDF2-SHA256, 600 000 iteraciones); la contraseña no se guarda en ningún sitio. Para cambiarla:
+
+```powershell
+$env:APP_PASSWORD='nueva'; node scripts/set-password.mjs; Remove-Item Env:APP_PASSWORD
+git add web/key.json; git commit -m "Nueva contraseña"; git push
+```
+
+Los dispositivos ya activados siguen funcionando; la nueva contraseña solo se pide al entrar en uno nuevo.
+
 ## Avisos
 
 - Se abre una incidencia cuando un equipo no responde, se desconecta o tiene datos antiguos, o cuando un valor vigilado sale de su rango.

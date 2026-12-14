@@ -99,3 +99,19 @@ test('códigos de dispositivo', () => {
   const code = 'NKP1.' + Buffer.from(JSON.stringify({ endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'a', auth: 'b' } })).toString('base64url');
   assert.equal(parseSubscriptions(`${code}\nbasura\n`).length, 1);
 });
+
+test('contraseña: key.json de Node se abre con WebCrypto como en la app', async () => {
+  const { wrapKey } = await import('../scripts/set-password.mjs');
+  const dataKey = Buffer.alloc(32, 9).toString('base64url');
+  const w = wrapKey(dataKey, 'Prueba@1', 1000);
+  const b64u = (s) => Uint8Array.from(Buffer.from(s, 'base64url'));
+  const unwrap = async (pw) => {
+    const s = globalThis.crypto.subtle;
+    const base = await s.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+    const kek = await s.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64u(w.salt), iterations: w.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return new TextDecoder().decode(await s.decrypt({ name: 'AES-GCM', iv: b64u(w.iv) }, kek, b64u(w.ct)));
+  };
+  assert.equal(await unwrap('Prueba@1'), dataKey);
+  await assert.rejects(unwrap('prueba@1'));
+  assert.ok(!JSON.stringify(w).includes('Prueba@1'));
+});
