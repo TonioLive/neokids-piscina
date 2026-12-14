@@ -14,6 +14,7 @@ const ICONS = {
   ph: '<path d="M9 3h6M10 3v6.5L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-9.5V3"/><path d="M7.5 15h9"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   flow: '<path d="M3 8h12a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 
 // ——— Clave y descifrado ———
@@ -112,10 +113,12 @@ function render() {
 
   // Tiles
   const tiles = $('#tiles'); tiles.replaceChildren();
-  const order = ['ph', 'rx', 'air_temperature', 'humidity', 'water_supply'];
+  const order = ['ph', 'rx', 'air_temperature', 'humidity', 'outdoor_temperature', 'outdoor_humidity', 'water_supply'];
+  const pair = new Set(['outdoor_temperature', 'outdoor_humidity']); // informativos en media anchura
   for (const key of order) {
     const m = d.metrics[key]; if (!m) continue;
-    const t = el('article', { class: m.monitored ? 'tile glass' : 'tile glass wide', 'data-state': m.state, 'aria-label': `${m.title}: ${m.value == null ? 'sin lectura' : nf.format(m.value) + ' ' + m.unit}, ${m.label}` });
+    const label = m.state === 'info' && m.tile_label ? m.tile_label : m.label;
+    const t = el('article', { class: m.monitored || pair.has(key) ? 'tile glass' : 'tile glass wide', 'data-state': m.state, 'aria-label': `${m.title}: ${m.value == null ? 'sin lectura' : nf.format(m.value) + ' ' + m.unit}, ${label}` });
     const unit = m.unit === 'pH' ? '' : `<small>${esc(m.unit)}</small>`;
     const s = sparkPath(series(key, 24));
     let range = '';
@@ -129,7 +132,7 @@ function render() {
     }
     t.innerHTML = `<div class="tile-head"><svg viewBox="0 0 24 24">${ICONS[m.icon] || ''}</svg>${esc(m.short)}</div>
       <div class="tile-value">${m.value == null ? '—' : nf.format(m.value)}${unit}</div>
-      <div class="tile-state">${esc(m.label)}</div>${range}`;
+      <div class="tile-state">${esc(label)}</div>${range}`;
     tiles.append(t);
   }
   for (const b of tiles.querySelectorAll('[data-l]')) { b.style.left = b.dataset.l + '%'; if (b.dataset.w) b.style.width = b.dataset.w + '%'; }
@@ -163,7 +166,7 @@ function renderIncidents() {
 
 function renderHistory() {
   const box = $('#charts'); box.replaceChildren();
-  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'water_supply']) {
+  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'outdoor_temperature', 'outdoor_humidity', 'water_supply']) {
     const m = data.metrics[key]; if (!m) continue;
     const pts = series(key, hours);
     const card = el('article', { class: 'chart glass' });

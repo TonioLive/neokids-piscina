@@ -1,8 +1,8 @@
 // Datos de ejemplo (?demo): basados en las lecturas reales del 14/12/2026 a las 11:44.
 export function demoData() {
   const now = Math.floor(Date.now() / 1000);
-  const base = { water_temperature: 29.99, air_temperature: 32.45, humidity: 39.66, ph: 7.41, rx: 761, water_supply: 30.42 };
-  const wob = { water_temperature: 0.25, air_temperature: 0.8, humidity: 4, ph: 0.06, rx: 18, water_supply: 0.5 };
+  const base = { water_temperature: 29.99, air_temperature: 32.45, humidity: 39.66, ph: 7.41, rx: 761, water_supply: 30.42, outdoor_temperature: 16.2, outdoor_humidity: 40.71 };
+  const wob = { water_temperature: 0.25, air_temperature: 0.8, humidity: 4, ph: 0.06, rx: 18, water_supply: 0.5, outdoor_temperature: 4, outdoor_humidity: 12 };
   const history = [];
   for (let i = 288; i >= 0; i--) {
     const at = now - i * 600, v = {};
@@ -19,6 +19,8 @@ export function demoData() {
       humidity: M('humidity', 'Humedad ambiente', 'Humedad', '%', 'air', 35, 65, 0, 100, 'humidity'),
       ph: M('ph', 'pH del agua', 'pH', 'pH', 'vista', 7.2, 8, 6, 9, 'ph'),
       rx: M('rx', 'Desinfección · Redox', 'Redox', 'mV', 'vista', 680, 780, 500, 900, 'bolt'),
+      outdoor_temperature: { ...M('outdoor_temperature', 'Temperatura exterior', 'Temp. exterior', '°C', 'air', null, null, -5, 45, 'sun'), tile_label: 'Exterior' },
+      outdoor_humidity: { ...M('outdoor_humidity', 'Humedad exterior', 'Hum. exterior', '%', 'air', null, null, 0, 100, 'humidity'), tile_label: 'Exterior' },
       water_supply: M('water_supply', 'Impulsión de agua', 'Impulsión', '°C', 'water', null, null, 20, 40, 'flow'),
     },
     sources: {

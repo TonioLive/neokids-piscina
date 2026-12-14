@@ -7,7 +7,8 @@ const md5 = (s) => createHash('md5').update(s).digest('hex');
 
 export const CONTROLLERS = {
   water: { port: 8085, objectId: '2252341265', points: { water_temperature: 3, water_supply: 2 } },
-  air:   { port: 8086, objectId: '2252341267', points: { humidity: 49, air_temperature: 48 } },
+  // optional: si falla su lectura no se invalida el resto del controlador.
+  air:   { port: 8086, objectId: '2252341267', points: { humidity: 49, air_temperature: 48 }, optional: { outdoor_temperature: 47, outdoor_humidity: 46 } },
 };
 
 export function strongPassword(user, password) {
@@ -68,6 +69,9 @@ export function readController(source, cfg) {
     const html = await get(listPath(def));
     const values = {};
     for (const [key, point] of Object.entries(def.points)) values[key] = parsePresentValue(html, point);
+    for (const [key, point] of Object.entries(def.optional || {})) {
+      try { values[key] = parsePresentValue(html, point); } catch { /* sonda opcional sin lectura */ }
+    }
     return { values, source_time: null };
   });
 }

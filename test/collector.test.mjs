@@ -13,6 +13,8 @@ const md5 = (s) => createHash('md5').update(s).digest('hex');
 const config = JSON.parse(readFileSync(new URL('../config/thresholds.json', import.meta.url)));
 
 // Simulador del controlador: valida el login como lo haría el equipo.
+const stop = (srv) => new Promise((r) => { srv.closeAllConnections?.(); srv.close(() => r()); });
+
 function mockController(port, user, pass, points) {
   const SID = 'abc123SID', SID2 = 'zz99SID';
   let loggedOut = false;
@@ -22,6 +24,7 @@ function mockController(port, user, pass, points) {
     req.on('end', () => {
       const u = new URL(req.url, 'http://x');
       res.setHeader('Set-Cookie', 'PHPSESSID=cookie1; path=/');
+      res.setHeader('Connection', 'close');
       if (u.pathname === '/standard/login/session.php') return res.end(`<script>onSessionCreated("4194561","${SID}")</script>`);
       if (u.pathname === '/standard/mainframe.php' && req.method === 'POST') {
         const f = new URLSearchParams(body);
@@ -51,7 +54,15 @@ test('controlador: login challenge, lectura y logout', async () => {
     const air = await readController('air', { host: '127.0.0.1', user: 'SystemAdmin', password: 'secreto' });
     assert.deepEqual(air.values, { humidity: 39.66, air_temperature: 32.45 });
     await assert.rejects(readController('air', { host: '127.0.0.1', user: 'SystemAdmin', password: 'mal' }), /HTTP 403/);
-  } finally { w.srv.close(); a.srv.close(); }
+  } finally { await stop(w.srv); await stop(a.srv); }
+});
+
+test('controlador ambiente: sondas exteriores opcionales', async () => {
+  const a = await mockController(8086, 'SystemAdmin', 'secreto', { 49: '39.66', 48: '32.45 °C', 47: '16.20', 46: '40.71' });
+  try {
+    const air = await readController('air', { host: '127.0.0.1', user: 'SystemAdmin', password: 'secreto' });
+    assert.deepEqual(air.values, { humidity: 39.66, air_temperature: 32.45, outdoor_temperature: 16.2, outdoor_humidity: 40.71 });
+  } finally { await stop(a.srv); }
 });
 
 test('parsePresentValue tolera orden de atributos y errores', () => {
