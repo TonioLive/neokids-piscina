@@ -176,10 +176,21 @@ function renderHistory() {
     const X = (t) => ((t - x0) / (x1 - x0)) * W, Y = (v) => H - ((v - y0) / (y1 - y0)) * H;
     const line = 'M' + pts.map(([t, v]) => `${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(' L');
     const band = m.monitored ? `<rect class="okband" x="0" width="${W}" y="${Y(m.max)}" height="${Y(m.min) - Y(m.max)}"/>` : '';
-    const ticks = [0, 0.5, 1].map((f) => { const t = x0 + f * (x1 - x0); return `<text class="axis" x="${f * W}" y="${H + 14}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${f === 1 ? 'ahora' : new Date(t * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</text>`; }).join('');
+    // Los textos van en HTML (no dentro del SVG): el SVG se estira al ancho y deformaría las letras.
+    const hhmm = (t) => new Date(t * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const ticks = [0, 0.5, 1].map((f) => `<span>${f === 1 ? 'ahora' : hhmm(x0 + f * (x1 - x0))}</span>`).join('');
     const last = pts[pts.length - 1][1];
-    card.innerHTML = `<h3>${esc(m.title)}<small>${nf.format(Math.min(...ys))}–${nf.format(Math.max(...ys))} ${esc(m.unit)}</small></h3>
-      <svg viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none" role="img" aria-label="${esc(m.title)}: último valor ${nf.format(last)} ${esc(m.unit)}">${band}<line class="grid" x1="0" x2="${W}" y1="${H}" y2="${H}"/><path class="line" d="${line}"/>${ticks}</svg>`;
+    const unit = esc(m.unit);
+    const yd = y1 - y0 >= 20 ? 0 : 1;
+    const yf = new Intl.NumberFormat('es-ES', { minimumFractionDigits: yd, maximumFractionDigits: yd });
+    const yLabels = `<span>${yf.format(y1)}</span><span>${yf.format(y0)}</span>`;
+    card.innerHTML = `<header class="chart-head"><h3>${esc(m.title)}</h3><p class="chart-last">${nf.format(last)}<small>${unit}</small></p></header>
+      <p class="chart-range">Mín. ${nf.format(Math.min(...ys))} · Máx. ${nf.format(Math.max(...ys))} ${unit}</p>
+      <div class="chart-plot">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(m.title)}: último valor ${nf.format(last)} ${unit}">${band}<line class="grid" x1="0" x2="${W}" y1="${H}" y2="${H}"/><line class="grid" x1="0" x2="${W}" y1="0" y2="0"/><path class="line" d="${line}"/></svg>
+        <div class="chart-y" aria-hidden="true">${yLabels}</div>
+      </div>
+      <div class="chart-x" aria-hidden="true">${ticks}</div>`;
     box.append(card);
   }
 }
