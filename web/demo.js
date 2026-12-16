@@ -30,7 +30,7 @@ export function demoData() {
       air: { name: 'Ambiente y deshumidificación', state: 'current', label: 'Conectado', time: now - 120 },
       vista: { name: 'Tratamiento del agua · VistaPool', state: 'current', label: 'Conectado', time: now - 125 },
     },
-    filtration: { value: 'Encendida', state: 'current' },
+    filtration: { value: 'Encendida', state: 'current', detail: 'Automático · 6:30–20:00' },
     dehumidifier: { value: 'En marcha', detail: 'Deshumidificando', running: true, fault: false, state: 'ok' },
     incidents: [{ id: 'src:air', name: 'Ambiente y deshumidificación', reason: 'No se ha podido conectar (tiempo agotado)', since: now - 30 * 3600, active: false, resolved: now - 29.5 * 3600 }],
     devices: 1, vapid_public_key: null, history,

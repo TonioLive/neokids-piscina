@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readController, parsePresentValue, strongPassword } from '../collector/sources/controller.mjs';
-import { parsePool } from '../collector/sources/vistapool.mjs';
+import { parsePool, describeSchedule } from '../collector/sources/vistapool.mjs';
 import { evaluate, detectProblems, updateIncidents, dehumidifierStatus } from '../collector/rules.mjs';
 import { encrypt, decrypt } from '../collector/crypto.mjs';
 import { parseSubscriptions } from '../collector/push.mjs';
@@ -193,4 +193,23 @@ test('reglas: deshumectadora en marcha, avería e incidencia', () => {
   assert.equal(d.dehumidifier.value, 'Avería'); assert.equal(d.dehumidifier.state, 'attention');
   assert.equal(d.metrics.acs_temperature.value, 63.1); assert.equal(d.metrics.acs_temperature.state, 'info');
   assert.equal(detectProblems(d)['dev:dehumidifier'].name, 'Deshumectadora');
+});
+
+test('VistaPool: horario de filtración', () => {
+  const S = (x) => ({ stringValue: String(x) });
+  const iv = (from, to) => ({ mapValue: { fields: { from: S(from), to: S(to) } } });
+  const doc = { fields: {
+    main: { mapValue: { fields: {} } },
+    filtration: { mapValue: { fields: { status: S(1), mode: S(1), interval1: iv(23400, 72000), interval2: iv(0, 0), interval3: iv(75600, 79200), intel: { mapValue: { fields: { time: S(540) } } } } } },
+    updatedAt: { integerValue: '1797245051' }, present: { booleanValue: true },
+  } };
+  const v = parsePool(doc).values;
+  assert.deepEqual(v.filtration_schedule, { mode: 1, mode_label: 'Automático', intervals: [{ from: 23400, to: 72000 }, { from: 75600, to: 79200 }], intel_minutes: null });
+  assert.equal(describeSchedule(v.filtration_schedule), 'Automático · 6:30–20:00 · 21:00–22:00');
+  assert.equal(describeSchedule({ mode: 0, intervals: [] }), 'Manual · sin horario');
+  assert.equal(describeSchedule({ mode: 4, intel_minutes: 540, intervals: [] }), 'Inteligente · 9 h al día');
+  const now = 1797245100;
+  const src = (values) => ({ ok: true, values, updated_at: now, checked_at: now, source_time: now, device_online: true });
+  const d = evaluate(config, { water: src({ water_temperature: 29.9 }), air: src({ humidity: 40, air_temperature: 31 }), vista: src({ ph: 7.4, rx: 760, ...v }) }, now);
+  assert.equal(d.filtration.detail, 'Automático · 6:30–20:00 · 21:00–22:00');
 });

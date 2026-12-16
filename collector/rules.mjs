@@ -1,3 +1,4 @@
+import { describeSchedule } from './sources/vistapool.mjs';
 // Evaluación de rangos, salud de fuentes e incidencias (port de status-model.php + admin-alerts.php,
 // ampliado: ahora también genera incidencias por valores fuera de rango, no solo por desconexión).
 
@@ -37,7 +38,8 @@ export function evaluate(config, sources, now) {
   const total = counts.ok + counts.outside + counts.unknown;
   const state = counts.outside ? 'attention' : counts.unknown ? 'unknown' : 'ok';
   const title = state === 'ok' ? `Los ${total} parámetros están en rango` : state === 'attention' ? 'Hay valores que revisar' : 'Faltan lecturas actuales';
-  const filtration = { value: sources.vista?.values?.filtration ?? 'Sin lectura', state: health.vista?.state ?? 'missing' };
+  const schedule = sources.vista?.values?.filtration_schedule ?? null;
+  const filtration = { value: sources.vista?.values?.filtration ?? 'Sin lectura', state: health.vista?.state ?? 'missing', schedule, detail: describeSchedule(schedule) };
   const dehumidifier = dehumidifierStatus(sources.air?.values?.states, health.air?.state ?? 'missing');
   return { state, title, counts, metrics, sources: health, filtration, dehumidifier };
 }

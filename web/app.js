@@ -182,7 +182,8 @@ function render() {
   for (const b of tiles.querySelectorAll('[data-l]')) { b.style.left = b.dataset.l + '%'; if (b.dataset.w) b.style.width = b.dataset.w + '%'; }
 
   const f = el('article', { class: 'tile glass wide filtration', 'data-state': d.filtration.state === 'current' ? (d.filtration.value === 'Encendida' ? 'ok' : 'unknown') : d.filtration.state });
-  f.innerHTML = `<b>Filtración</b><span class="pump">${esc(d.filtration.value)}</span>`;
+  f.innerHTML = `<div class="lhs"><b>Filtración</b>${d.filtration.detail ? `<small>${esc(d.filtration.detail)}</small>` : ''}</div><span class="pump">${esc(d.filtration.value)}</span>`;
+  f.setAttribute('aria-label', `Filtración: ${d.filtration.value}${d.filtration.detail ? ', ' + d.filtration.detail : ''}`);
   const dh = d.dehumidifier;
   if (dh) {
     const g = el('article', { class: 'tile glass wide filtration', 'data-state': dh.state, 'aria-label': `Deshumectadora: ${dh.value}${dh.detail ? ', ' + dh.detail : ''}` });
