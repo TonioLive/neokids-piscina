@@ -7,70 +7,75 @@
 <title>Información sobre la piscina · NeoKids</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tv.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- Nube: el contorno se dibuja debajo, más grueso, para que solo se vea por fuera -->
-    <g id="cloud-shape">
-      <circle cx="58" cy="78" r="40"/><circle cx="104" cy="52" r="46"/><circle cx="156" cy="60" r="40"/>
-      <circle cx="190" cy="88" r="32"/><circle cx="34" cy="98" r="28"/>
-      <rect x="30" y="78" width="180" height="48" rx="24"/>
-    </g>
-    <symbol id="cloud" viewBox="-6 -2 232 136">
-      <use href="#cloud-shape" fill="#9fc8ef" stroke="#9fc8ef" stroke-width="10"/>
-      <use href="#cloud-shape" fill="#f2f8ff"/>
+    <!-- Nube de la marca (lóbulos grandes y planos), con margen en el viewBox para que no se corte nunca -->
+    <symbol id="cloud" viewBox="0 0 260 168">
+      <g fill="#d6ebff" transform="translate(0 6)">
+        <circle cx="58" cy="98" r="48"/><circle cx="105" cy="62" r="46"/><circle cx="166" cy="58" r="40"/>
+        <circle cx="208" cy="96" r="42"/><circle cx="140" cy="112" r="40"/><rect x="58" y="70" width="150" height="72" rx="30"/>
+      </g>
+      <g fill="#fff">
+        <circle cx="58" cy="98" r="48"/><circle cx="105" cy="62" r="46"/><circle cx="166" cy="58" r="40"/>
+        <circle cx="208" cy="96" r="42"/><circle cx="140" cy="112" r="40"/><rect x="58" y="70" width="150" height="72" rx="30"/>
+      </g>
     </symbol>
   </defs>
 </svg>
 
-<main class="tv">
-  <header class="top">
-    <div class="title">
+<!-- Fondo: azules de la marca, formas orgánicas y líneas cian del manual -->
+<div class="bg" aria-hidden="true">
+  <svg class="deco" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+    <path class="blob" d="M1180 -40c120-30 260 10 300 120s-30 170-60 250-20 190-120 200-150-90-150-190 40-150 20-230 -60-120 10-150z"/>
+    <path class="blob" d="M-60 520c60-110 200-120 270-40s90 90 170 100 150 70 120 160-170 130-300 110-230-80-260-150 0-90 0-180z"/>
+    <path class="line" d="M980 40c220-60 380 80 330 230s-260 170-300 90 100-150 250-120 240 170 180 310"/>
+    <path class="line" d="M-20 330c150-90 330-40 360 70s-90 150-150 100 30-150 170-160 260 60 300 150"/>
+  </svg>
+</div>
+
+<main class="stage">
+  <header>
+    <div class="brand-title">
       <span class="pre">Información sobre</span>
-      <span class="name" aria-label="la Piscina"><i>l</i><i>a</i> <b>P</b><b>i</b><b>s</b><b>c</b><b>i</b><b>n</b><b>a</b></span>
-      <svg class="mini-cloud c1" viewBox="-6 -2 232 136" aria-hidden="true"><use href="#cloud"/></svg>
-      <svg class="mini-cloud c2" viewBox="-6 -2 232 136" aria-hidden="true"><use href="#cloud"/></svg>
+      <img class="logo" src="img/la-piscina.png" alt="La Piscina" width="1326" height="580">
     </div>
     <div class="clock">
       <time id="clock">--:--:--</time>
       <span class="tz">Europe/Madrid</span>
     </div>
-    <svg class="sun" viewBox="0 0 120 120" aria-hidden="true">
-      <g stroke="#ffb21e" stroke-width="7" stroke-linecap="round">
-        <path d="M60 6v14M60 100v14M6 60h14M100 60h14M22 22l10 10M88 88l10 10M22 98l10-10M88 32l10-10"/>
+    <svg class="sun" viewBox="0 0 200 200" aria-hidden="true">
+      <g class="rays" fill="#ffc21a">
+        <path d="M100 4l11 30h-22zM100 196l-11-30h22zM4 100l30-11v22zM196 100l-30 11v-22zM32 32l29 13-16 16zM168 168l-29-13 16-16zM32 168l13-29 16 16zM168 32l-13 29-16-16z"/>
       </g>
-      <circle cx="60" cy="60" r="32" fill="#ffc93c" stroke="#f39a12" stroke-width="4"/>
-      <circle cx="49" cy="55" r="4.5" fill="#5a3a12"/><path d="M66 55q5-5 10 0" stroke="#5a3a12" stroke-width="4" fill="none" stroke-linecap="round"/>
-      <path d="M46 68q14 13 28 0" stroke="#5a3a12" stroke-width="4" fill="none" stroke-linecap="round"/>
-      <circle cx="42" cy="66" r="5" fill="#ff8a6b" opacity=".7"/><circle cx="78" cy="66" r="5" fill="#ff8a6b" opacity=".7"/>
+      <circle cx="100" cy="100" r="58" fill="#ffd23f" stroke="#f5a31a" stroke-width="6"/>
+      <circle cx="100" cy="100" r="50" fill="#ffdd57" opacity=".55"/>
+      <ellipse cx="80" cy="90" rx="7" ry="9" fill="#5a3412"/>
+      <path d="M112 91q10-10 20 0" stroke="#5a3412" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M74 112q26 26 52 0" stroke="#5a3412" stroke-width="7" fill="#fff" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="66" cy="110" r="9" fill="#ff8a6b" opacity=".6"/><circle cx="134" cy="110" r="9" fill="#ff8a6b" opacity=".6"/>
+      <path d="M70 66q8-8 18-4" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>
     </svg>
   </header>
 
   <section class="grid" id="grid" aria-live="polite"></section>
+  <p class="note" id="note"></p>
 
-  <footer class="bottom">
-    <p class="note" id="note"></p>
+  <footer>
+    <img class="neokids" src="img/neokids.png" alt="neokids" width="996" height="770">
     <div class="date"><small>Fecha de hoy</small><span id="date">—</span></div>
   </footer>
-
-  <div class="sea" aria-hidden="true">
-    <svg class="wave w1" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 60 Q75 20 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 V120 H0Z"/></svg>
-    <svg class="wave w2" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 70 Q75 35 150 70 T300 70 T450 70 T600 70 T750 70 T900 70 T1050 70 T1200 70 V120 H0Z"/></svg>
-    <svg class="float duck" viewBox="0 0 120 100">
-      <path d="M18 62q0 30 46 30t46-26q0-14-12-14-8 0-16 6-6-26-30-26-22 0-26 20-8-2-8 10z" fill="#ffd23f" stroke="#e8a400" stroke-width="3"/>
-      <circle cx="56" cy="40" r="4" fill="#3a2a10"/><path d="M34 46l-16 4 14 6z" fill="#ff8c2b"/>
-    </svg>
-    <svg class="float ring" viewBox="0 0 120 70">
-      <ellipse cx="60" cy="35" rx="52" ry="26" fill="#ff5d7a"/><ellipse cx="60" cy="33" rx="24" ry="11" fill="#2a7fd4"/>
-      <path d="M16 26q8-12 22-16M82 12q14 4 22 16" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
-    </svg>
-    <div class="brand"><svg viewBox="-6 -2 232 136" aria-hidden="true"><use href="#cloud"/></svg><span>neokids</span></div>
-  </div>
   <p class="offline" id="offline" hidden>Sin conexión con el monitor · mostrando los últimos datos</p>
 </main>
+
+<div class="sea" aria-hidden="true">
+  <svg class="wave w1" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 60 Q75 20 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 V120 H0Z"/></svg>
+  <img class="dolphin" src="img/delfin.png" alt="" width="681" height="348">
+  <svg class="wave w2" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 70 Q75 35 150 70 T300 70 T450 70 T600 70 T750 70 T900 70 T1050 70 T1200 70 V120 H0Z"/></svg>
+</div>
 <script src="tv.js" type="module"></script>
 </body>
 </html>

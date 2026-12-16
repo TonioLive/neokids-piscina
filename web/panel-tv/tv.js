@@ -39,7 +39,7 @@ function render(tv) {
     const v = tv.values?.[c.key];
     const old = v == null || (MANUAL.has(c.key) ? !manualToday : tv.fresh?.[c.key] === false);
     const val = v == null ? '—' : `${fmt(v, c.dec)}${c.unit}${c.small ? `<small>${c.small}</small>` : ''}`;
-    return `<div class="cloud${old ? ' old' : ''}"><svg viewBox="-6 -2 232 136" aria-hidden="true"><use href="#cloud"/></svg>
+    return `<div class="cloud${old ? ' old' : ''}"><svg viewBox="0 0 260 168" aria-hidden="true"><use href="#cloud"/></svg>
       <div class="txt"><h2>${esc(c.label)}</h2><div class="val">${val}</div></div></div>`;
   }).join('');
   const note = $('#note');
