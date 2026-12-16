@@ -31,7 +31,9 @@ export function demoData() {
       vista: { name: 'Tratamiento del agua · VistaPool', state: 'current', label: 'Conectado', time: now - 125 },
     },
     filtration: { value: 'Encendida', state: 'current', detail: 'Automático · 6:30–20:00' },
-    dehumidifier: { value: 'En marcha', detail: 'Deshumidificando', running: true, fault: false, state: 'ok' },
+    dehumidifier: { value: 'En marcha', detail: 'Deshumidificando', running: true, fault: false, state: 'ok',
+      weekly: [[['9:00', '13:00'], ['15:00', '20:00']], [['8:30', '13:00'], ['16:00', '20:00']], [['8:30', '13:00'], ['16:00', '20:10']], [['8:30', '13:00'], ['16:00', '20:00']], [['8:30', '13:00'], ['16:00', '20:00']], [['9:00', '17:00']], [['9:00', '13:15']]]
+        .map((d) => d.map(([from, to]) => ({ from, to }))) },
     incidents: [{ id: 'src:air', name: 'Ambiente y deshumidificación', reason: 'No se ha podido conectar (tiempo agotado)', since: now - 30 * 3600, active: false, resolved: now - 29.5 * 3600 }],
     devices: 1, vapid_public_key: null, history,
   };

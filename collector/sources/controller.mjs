@@ -10,7 +10,9 @@ export const CONTROLLERS = {
   // optional: si falla su lectura no se invalida el resto del controlador.
   air:   { port: 8086, objectId: '2252341267', points: { humidity: 49, air_temperature: 48 }, optional: { outdoor_temperature: 47, outdoor_humidity: 46 },
     // Estados binarios (página de puntos del XL Web, por nombre). Opcionales: si fallan no invalidan el controlador.
-    states: { running: 'Estado_Ventilador_Impulsion', order: 'MP_Deshumectadora', schedule: 'Horario_Deshumectadora', compressor: 'Estado_Compresor', fault: 'Averia_Deshumectadora' } },
+    states: { running: 'Estado_Ventilador_Impulsion', order: 'MP_Deshumectadora', schedule: 'Horario_Deshumectadora', compressor: 'Estado_Compresor', fault: 'Averia_Deshumectadora' },
+    // Horario semanal (BACnet Schedule «Horario_Deshumectadora», planta Deshumectadora). Solo lectura (GET).
+    weekly: { plant: '67108877', objectId: '71303177' } },
 };
 
 export function strongPassword(user, password) {
@@ -75,6 +77,9 @@ export function readController(source, cfg) {
     for (const [key, point] of Object.entries(def.optional || {})) {
       try { values[key] = parsePresentValue(html, point); } catch { /* sonda opcional sin lectura */ }
     }
+    if (def.weekly) {
+      try { values.weekly = parseWeeklySchedule(await get(`/standard/timeprograms/schedule.php?Locale=1034&Plant=${def.weekly.plant}&ObjectID=${def.weekly.objectId}`)); } catch { /* horario opcional */ }
+    }
     if (def.states) {
       try { values.states = await readBinaryStates({ get, post }, def.states); } catch { /* estados opcionales */ }
     }
@@ -138,4 +143,30 @@ export function parsePointRows(html) {
     rows.push({ point: Number(pv[1]), text, inputs });
   }
   return rows;
+}
+
+// Horario semanal del XL Web: el campo oculto «Session» lleva el BACnet WeeklySchedule (7 días, lunes primero)
+// con puntos de cambio hora→valor. Devuelve { days: [[{ from: 'HH:MM', to: 'HH:MM' }, ...] × 7], exceptions }.
+export function parseWeeklySchedule(html) {
+  const raw = html.match(/name="Session" value="([^"]*)"/);
+  if (!raw) throw new Error('Horario no disponible.');
+  const xml = decodeEntities(raw[1]);
+  const weekly = xml.match(/<WeeklySchedule>([\s\S]*?)<\/WeeklySchedule>/);
+  if (!weekly) throw new Error('Horario no disponible.');
+  const defOn = (xml.match(/<ScheduleDefaultValue>([^<]*)</) || [])[1] === '1';
+  const days = [...weekly[1].matchAll(/<DailySchedule>([\s\S]*?)<\/DailySchedule>/g)].map((d) => {
+    const points = [...d[1].matchAll(/<Time>(\d{1,2}):(\d{2})[^<]*<\/Time>\s*<Value>\s*<Type>\d+<\/Type>\s*<Value>([^<]*)<\/Value>/g)]
+      .map((m) => ({ t: `${Number(m[1])}:${m[2]}`, on: m[3].trim() === '1' }));
+    const out = [];
+    let start = defOn ? '0:00' : null;
+    for (const p of points) {
+      if (p.on && start === null) start = p.t;
+      else if (!p.on && start !== null) { out.push({ from: start, to: p.t }); start = null; }
+    }
+    if (start !== null) out.push({ from: start, to: '24:00' });
+    return out;
+  });
+  if (days.length !== 7) throw new Error('Horario incompleto.');
+  const exc = xml.match(/<ExceptionSchedule>([\s\S]*?)<\/ExceptionSchedule>/);
+  return { days, exceptions: exc && exc[1].trim() ? (exc[1].match(/<SpecialEvent>/g) || [1]).length : 0 };
 }

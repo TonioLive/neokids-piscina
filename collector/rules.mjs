@@ -40,7 +40,7 @@ export function evaluate(config, sources, now) {
   const title = state === 'ok' ? `Los ${total} parámetros están en rango` : state === 'attention' ? 'Hay valores que revisar' : 'Faltan lecturas actuales';
   const schedule = sources.vista?.values?.filtration_schedule ?? null;
   const filtration = { value: sources.vista?.values?.filtration ?? 'Sin lectura', state: health.vista?.state ?? 'missing', schedule, detail: describeSchedule(schedule) };
-  const dehumidifier = dehumidifierStatus(sources.air?.values?.states, health.air?.state ?? 'missing');
+  const dehumidifier = { ...dehumidifierStatus(sources.air?.values?.states, health.air?.state ?? 'missing'), weekly: sources.air?.values?.weekly?.days ?? null };
   return { state, title, counts, metrics, sources: health, filtration, dehumidifier };
 }
 

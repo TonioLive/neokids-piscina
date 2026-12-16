@@ -110,6 +110,12 @@ async function refresh() {
 }
 
 // ——— Utilidades ———
+// Horario semanal (lunes primero) → texto de hoy: «Hoy 8:30–13:00 · 16:00–20:00».
+const todaySchedule = (week) => {
+  if (!Array.isArray(week) || week.length !== 7) return '';
+  const day = week[(new Date().getDay() + 6) % 7] || [];
+  return day.length ? 'Hoy ' + day.map((t) => `${t.from}–${t.to}`).join(' · ') : 'Hoy sin horario';
+};
 const ago = (ts) => {
   if (!ts) return 'sin registro';
   const m = Math.round((Date.now() / 1000 - ts) / 60);
@@ -187,7 +193,9 @@ function render() {
   const dh = d.dehumidifier;
   if (dh) {
     const g = el('article', { class: 'tile glass wide filtration', 'data-state': dh.state, 'aria-label': `Deshumectadora: ${dh.value}${dh.detail ? ', ' + dh.detail : ''}` });
-    g.innerHTML = `<div class="lhs"><b>Deshumectadora</b>${dh.detail ? `<small>${esc(dh.detail)}</small>` : ''}</div><span class="pump">${esc(dh.value)}</span>`;
+    const sched = todaySchedule(dh.weekly);
+    g.innerHTML = `<div class="lhs"><b>Deshumectadora</b>${dh.detail ? `<small>${esc(dh.detail)}</small>` : ''}${sched ? `<small>${esc(sched)}</small>` : ''}</div><span class="pump">${esc(dh.value)}</span>`;
+    g.setAttribute('aria-label', `Deshumectadora: ${dh.value}${dh.detail ? ', ' + dh.detail : ''}${sched ? ', ' + sched : ''}`);
     tiles.prepend(g);
   }
   tiles.prepend(f);

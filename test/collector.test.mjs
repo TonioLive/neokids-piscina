@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { readController, parsePresentValue, strongPassword } from '../collector/sources/controller.mjs';
+import { readController, parsePresentValue, strongPassword, parseWeeklySchedule } from '../collector/sources/controller.mjs';
 import { parsePool, describeSchedule } from '../collector/sources/vistapool.mjs';
 import { evaluate, detectProblems, updateIncidents, dehumidifierStatus } from '../collector/rules.mjs';
 import { encrypt, decrypt } from '../collector/crypto.mjs';
@@ -212,4 +212,18 @@ test('VistaPool: horario de filtración', () => {
   const src = (values) => ({ ok: true, values, updated_at: now, checked_at: now, source_time: now, device_online: true });
   const d = evaluate(config, { water: src({ water_temperature: 29.9 }), air: src({ humidity: 40, air_temperature: 31 }), vista: src({ ph: 7.4, rx: 760, ...v }) }, now);
   assert.equal(d.filtration.detail, 'Automático · 6:30–20:00 · 21:00–22:00');
+});
+
+test('controlador ambiente: horario semanal de la deshumectadora', () => {
+  const tv = (t, v) => `<TimeValue><Time>${t}:00.00</Time><Value><Type>9</Type><Value>${v}</Value><FormattedValue>${v}</FormattedValue></Value></TimeValue>`;
+  const day = (...p) => `<DailySchedule><ListOfTimeValues>${p.join('')}</ListOfTimeValues></DailySchedule>`;
+  const week = [day(tv('09:00', 1), tv('13:00', 0), tv('15:00', 1), tv('20:00', 0))].concat(Array(4).fill(day(tv('08:30', 1), tv('13:00', 0))), day(tv('21:00', 1)), day());
+  const xml = `<Session><ScheduleDefaultValue>0</ScheduleDefaultValue><WeeklySchedule>${week.join('')}</WeeklySchedule><ExceptionSchedule></ExceptionSchedule></Session>`;
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const r = parseWeeklySchedule(`<input type="hidden" name="Session" value="${esc(xml)}"/>`);
+  assert.deepEqual(r.days[0], [{ from: '9:00', to: '13:00' }, { from: '15:00', to: '20:00' }]);
+  assert.deepEqual(r.days[5], [{ from: '21:00', to: '24:00' }]);
+  assert.deepEqual(r.days[6], []);
+  assert.equal(r.exceptions, 0);
+  assert.throws(() => parseWeeklySchedule('<html></html>'), /no disponible/);
 });
