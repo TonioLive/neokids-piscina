@@ -45,7 +45,6 @@ header { position: absolute; left: calc(var(--u) * 2.5); right: calc(var(--u) * 
 /* ——— Pie ——— */
 footer { position: absolute; left: calc(var(--u) * 2); right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 1); height: calc(var(--u) * 8.2); }
 .neokids { position: absolute; left: 0; bottom: calc(var(--u) * -.4); height: calc(var(--u) * 9.8); width: auto; filter: drop-shadow(0 calc(var(--u) * .3) calc(var(--u) * .5) rgba(8, 24, 80, .35)); }
-.note { position: absolute; left: 50%; top: calc(var(--u) * 45.7); transform: translateX(-50%); margin: 0; padding: calc(var(--u) * .35) calc(var(--u) * 1.4); border-radius: 999px; background: rgba(37, 38, 87, .45); border: 1px solid rgba(0, 255, 255, .35); font-size: calc(var(--u) * 1.3); font-weight: 600; white-space: nowrap; }
 .date { position: absolute; right: 0; bottom: calc(var(--u) * .5); text-align: right; line-height: 1.15; }
 .date small { display: block; font-size: calc(var(--u) * 1.2); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
 .date span { display: block; font-size: calc(var(--u) * 2.4); font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
@@ -56,7 +55,7 @@ footer { position: absolute; left: calc(var(--u) * 2); right: calc(var(--u) * 2.
 .wave.w1 { height: 100%; fill: #39b6ff; opacity: .55; animation: drift 14s ease-in-out infinite; }
 .wave.w2 { height: 72%; fill: #1a6fc0; opacity: .95; animation: drift 10s ease-in-out infinite reverse; }
 @keyframes drift { 50% { transform: translateX(3%); } }
-.dolphin { position: absolute; left: 25%; bottom: calc(var(--u) * 1.8); height: calc(var(--u) * 8); width: auto; transform: translateX(-50%); animation: jump 6s ease-in-out infinite; }
+.dolphin { position: absolute; left: 42%; bottom: calc(var(--u) * 1.8); height: calc(var(--u) * 8); width: auto; transform: translateX(-50%); animation: jump 6s ease-in-out infinite; }
 @keyframes jump { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(0); } 50% { transform: translateX(-50%) translateY(calc(var(--u) * -1)) rotate(-5deg); } }
 
 .offline { position: absolute; top: calc(var(--u) * .3); left: 50%; transform: translateX(-50%); margin: 0; padding: calc(var(--u) * .3) calc(var(--u) * 1.2); border-radius: 999px; background: rgba(0, 0, 0, .35); font-size: calc(var(--u) * 1.1); z-index: 5; white-space: nowrap; }

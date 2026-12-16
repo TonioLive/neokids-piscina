@@ -21,9 +21,7 @@ const fmt = (v, dec) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const timeFmt = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const dateFmt = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const hmFmt = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
-const dmFmt = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: 'numeric', month: 'long' });
 
 function tick() {
   const now = new Date();
@@ -42,10 +40,6 @@ function render(tv) {
     return `<div class="cloud${old ? ' old' : ''}"><svg viewBox="0 0 260 168" aria-hidden="true"><use href="#cloud"/></svg>
       <div class="txt"><h2>${esc(c.label)}</h2><div class="val">${val}</div></div></div>`;
   }).join('');
-  const note = $('#note');
-  if (manualToday) note.textContent = `Cloro, CO₂ y turbidez registrados hoy a las ${hmFmt.format(new Date(tv.manual_at * 1000))}`;
-  else if (tv.manual_at) note.textContent = `Cloro, CO₂ y turbidez: último registro el ${dmFmt.format(new Date(tv.manual_at * 1000))}`;
-  else note.textContent = 'Cloro, CO₂ y turbidez: pendiente de registrar';
   $('#offline').hidden = Date.now() / 1000 - tv.generated_at < 20 * 60;
 }
 
