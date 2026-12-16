@@ -1,5 +1,5 @@
 {
-  "_info": "Rangos objetivo de la piscina. Edita min/max y haz commit: el siguiente ciclo ya los aplica. min/max null = solo informativo (sin alertas).",
+  "_info": "Rangos objetivo de la piscina (cloro, turbidez y pH según el RD 742/2013). Edita min/max y haz commit: el siguiente ciclo ya los aplica. min/max null = solo informativo (sin alertas).",
   "interval_minutes": 5,
   "stale_minutes": 15,
   "metrics": {
@@ -8,6 +8,10 @@
     "humidity": { "title": "Humedad ambiente", "short": "Humedad", "unit": "%", "source": "air", "detail": "Retorno de aire", "min": 35, "max": 65, "scale_min": 0, "scale_max": 100, "icon": "humidity" },
     "ph": { "title": "pH del agua", "short": "pH", "unit": "pH", "source": "vista", "detail": "Sonda VistaPool", "min": 7.2, "max": 8, "scale_min": 6, "scale_max": 9, "icon": "ph" },
     "rx": { "title": "Desinfección · Redox", "short": "Redox", "unit": "mV", "source": "vista", "detail": "Potencial de oxidación", "min": 680, "max": 780, "scale_min": 500, "scale_max": 900, "icon": "bolt" },
+    "free_chlorine": { "title": "Cloro libre", "short": "Cloro libre", "unit": "mg/l", "source": "manual", "detail": "Registro diario", "min": 0.5, "max": 2, "scale_min": 0, "scale_max": 3, "icon": "ph" },
+    "combined_chlorine": { "title": "Cloro combinado", "short": "Cloro comb.", "unit": "mg/l", "source": "manual", "detail": "Registro diario", "min": 0, "max": 0.6, "scale_min": 0, "scale_max": 1.2, "icon": "ph" },
+    "turbidity": { "title": "Turbidez", "short": "Turbidez", "unit": "UNF", "source": "manual", "detail": "Registro diario", "min": 0, "max": 5, "scale_min": 0, "scale_max": 8, "icon": "drop" },
+    "co2": { "title": "CO₂ ambiente", "short": "CO₂", "unit": "ppm", "source": "manual", "detail": "Registro diario", "tile_label": "Registro diario", "min": null, "max": null, "scale_min": 0, "scale_max": 1500, "icon": "humidity" },
     "outdoor_temperature": { "title": "Temperatura exterior", "short": "Temp. exterior", "unit": "°C", "source": "air", "detail": "Sonda exterior", "tile_label": "Exterior", "min": null, "max": null, "scale_min": -5, "scale_max": 45, "icon": "sun" },
     "outdoor_humidity": { "title": "Humedad exterior", "short": "Hum. exterior", "unit": "%", "source": "air", "detail": "Sonda exterior", "tile_label": "Exterior", "min": null, "max": null, "scale_min": 0, "scale_max": 100, "icon": "humidity" },
     "acs_temperature": { "title": "Agua caliente sanitaria (ACS)", "short": "ACS", "unit": "°C", "source": "water", "detail": "Acumulador de ACS", "tile_label": "Acumulador", "min": null, "max": null, "scale_min": 20, "scale_max": 80, "icon": "tap" },
@@ -17,6 +21,7 @@
   "sources": {
     "water": "Agua y calefacción",
     "air": "Ambiente y deshumidificación",
-    "vista": "Tratamiento del agua · VistaPool"
+    "vista": "Tratamiento del agua · VistaPool",
+    "manual": "Registro diario (cloro, CO₂, turbidez)"
   }
 }

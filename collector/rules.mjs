@@ -1,10 +1,18 @@
 import { describeSchedule } from './sources/vistapool.mjs';
+import { sameMadridDay } from './time.mjs';
 // Evaluación de rangos, salud de fuentes e incidencias (port de status-model.php + admin-alerts.php,
 // ampliado: ahora también genera incidencias por valores fuera de rango, no solo por desconexión).
 
 const LABELS = { ok: 'En rango', low: 'Por debajo', high: 'Por encima', info: 'Informativo', missing: 'Sin lectura', offline: 'Sin conexión', stale: 'Dato antiguo' };
 
 export function sourceHealth(source, data, now, staleSec) {
+  // Registro diario a mano: vale durante el día en que se apuntó (hora de Madrid).
+  if (source === 'manual') {
+    if (!data?.updated_at) return { state: 'missing', label: 'Sin registrar', time: null, error: null };
+    return sameMadridDay(data.updated_at, now)
+      ? { state: 'current', label: 'Registrado hoy', time: data.updated_at, error: null }
+      : { state: 'stale', label: 'Pendiente de hoy', time: data.updated_at, error: null };
+  }
   if (!data || !data.updated_at) return { state: 'missing', label: 'Sin lecturas', time: null, error: data?.error ?? null };
   const time = source === 'vista' ? (data.source_time || 0) : data.updated_at;
   if (!data.ok) return { state: 'offline', label: 'No se ha podido conectar', time: time || null, error: data.error };
@@ -28,8 +36,10 @@ export function evaluate(config, sources, now) {
     if (monitored && value !== null) range = value < def.min ? 'low' : value > def.max ? 'high' : 'ok';
     const h = health[def.source];
     const state = value === null ? 'missing' : h.state === 'current' ? range : h.state;
-    metrics[key] = { ...def, key, value, state, range_state: range, label: LABELS[state], time: h.time, monitored };
-    if (monitored) {
+    const label = def.source === 'manual' && h.state !== 'current' ? h.label : LABELS[state];
+    metrics[key] = { ...def, key, value, state, range_state: range, label, time: h.time, monitored };
+    // Los valores del registro diario solo cuentan para el resumen cuando son de hoy.
+    if (monitored && !(def.source === 'manual' && h.state !== 'current')) {
       if (state === 'ok') counts.ok++;
       else if (state === 'low' || state === 'high') counts.outside++;
       else counts.unknown++;
@@ -63,6 +73,7 @@ export function dehumidifierStatus(st, sourceState) {
 export function detectProblems(dash) {
   const out = {};
   for (const [src, h] of Object.entries(dash.sources)) {
+    if (src === 'manual') continue; // el registro pendiente se avisa con el recordatorio de las 9:00
     if (h.state !== 'current') out[`src:${src}`] = { kind: 'source', name: h.name, reason: h.error ? `${h.label} (${h.error})` : h.label };
   }
   if (dash.dehumidifier?.fault && dash.sources.air?.state === 'current') {

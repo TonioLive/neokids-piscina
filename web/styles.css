@@ -166,6 +166,12 @@ body {
 .row { display: flex; gap: 10px; margin-top: 12px; }
 .row .btn { flex: 1; }
 .field { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.28); background: rgba(2,26,43,.35); color: var(--ink); font: inherit; font-size: 16px; }
+.mute-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 6px; }
+.mute-grid .span2 { grid-column: span 2; }
+.mute-grid .btn[aria-pressed="true"] { background: rgba(95, 227, 240, .22); border-color: var(--caustic); }
+.mute-hint { min-height: 1.3em; margin: 10px 0 0; color: var(--ink-2); font-size: 14px; }
+.mute-hint.bad { color: var(--bad); }
+.mute-note { margin: 6px 0 0 !important; color: var(--ink-3); font-size: 13px; }
 .field.code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; resize: none; word-break: break-all; }
 :focus-visible { outline: 2px solid var(--caustic); outline-offset: 2px; }
 .error { color: var(--bad); min-height: 1.2em; font-size: 14px; margin: 10px 0 0; }

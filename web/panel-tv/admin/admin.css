@@ -1,0 +1,21 @@
+.app { padding-bottom: calc(var(--safe-b, 0px) + 40px); }
+.inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.inp { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 600; }
+.inp small { font-weight: 400; color: var(--ink-3); font-size: 13px; }
+.inp .field { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.inp .field[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 2px rgba(255, 107, 107, .25); }
+.inp.who { margin-top: 14px; }
+.inp.who .field { font-size: 17px; font-weight: 500; }
+.hint { min-height: 1.4em; margin: 12px 2px; color: var(--ink-2); font-size: 14px; }
+.hint.bad { color: var(--bad); }
+.hint.ok { color: var(--ok); }
+.today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.today-grid div { display: flex; flex-direction: column; gap: 2px; }
+.today-grid small { color: var(--ink-3); font-size: 13px; }
+.today-grid b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.today-grid b.bad { color: var(--bad); }
+.today-grid b.old { color: var(--ink-3); }
+#today .state { margin: 0 0 12px; font-weight: 600; }
+#today .state.done { color: var(--ok); }
+#today .state.todo { color: var(--warn); }
+@media (max-width: 380px) { .inputs { grid-template-columns: 1fr; } }

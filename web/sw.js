@@ -1,7 +1,7 @@
 // Service worker: app shell offline + avisos push. Las lecturas siempre van a red.
 // __APP_VERSION__ lo sustituye scripts/stamp-version.mjs al publicar: cada versión tiene su caché.
 const CACHE = 'nk-piscina-__APP_VERSION__';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'lib.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -35,7 +35,9 @@ self.addEventListener('notificationclick', (e) => {
     for (const w of ws) {
       if (!w.url.startsWith(scope)) continue;
       // Aviso de versión nueva: se recarga la ventana abierta y se va a Ajustes.
-      if (goUpdate && 'navigate' in w) return w.navigate(target).then((x) => (x || w).focus());
+      // Aviso de versión nueva o de otra página (p. ej. el registro diario): se lleva la ventana allí.
+      const other = new URL(target).pathname !== new URL(w.url).pathname;
+      if ((goUpdate || other) && 'navigate' in w) return w.navigate(target).then((x) => (x || w).focus());
       return w.focus();
     }
     return clients.openWindow(target);

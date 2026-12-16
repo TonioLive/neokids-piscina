@@ -51,6 +51,15 @@ Cada publicación sella la app con una versión (`scripts/stamp-version.mjs`): u
 - La app consulta `version.json` cada minuto y al volver a primer plano. Si hay versión nueva, aparece un **punto rojo en Ajustes** y el botón **Actualizar app** la instala (actualiza el service worker, vacía la caché y recarga).
 - El service worker revalida siempre con el servidor, así que normalmente basta con abrir la app; el botón es para cuando iOS la mantiene abierta en segundo plano.
 
+## Panel de las TVs y registro diario
+
+- **Panel de TV**: `https://toniolive.github.io/neokids-piscina/panel-tv/` (pantalla completa, sin contraseña). Muestra hora y fecha de Madrid, temperatura y humedad ambiente, CO₂, turbidez, cloro libre, cloro combinado, pH y temperatura del agua. Lee `data/tv.json`, que el monitor publica **sin cifrar** con solo esos 8 valores. `?demo` muestra datos de ejemplo.
+- **Registro diario**: `panel-tv/admin/` (con la contraseña de la app). Cloro libre, cloro combinado, CO₂ y turbidez, que no miden los equipos. Al guardar, la página lanza el workflow con el input `cmd` y espera a que el monitor lo publique (30 s – 2 min).
+- **Aviso de las 9:00** (hora de Madrid): una vez al día, solo si aún no se ha registrado nada ese día. Al tocarlo se abre el registro diario.
+- **Silenciar un dispositivo** (Avisos → Silenciar este dispositivo): 1 h, 2 h, 6 h, todo el día o hasta reactivarlo. El monitor deja de enviarle avisos (excepto el de prueba).
+- **Clave de escritura** (`WRITE_TOKEN`): token *fine-grained* de GitHub con permiso solo **Actions: Read and write** sobre este repositorio. El monitor lo publica cifrado con `DATA_KEY` en `data/write.enc.json`, así que solo lo abren los dispositivos con la contraseña. Para cambiarlo: `gh secret set WRITE_TOKEN`.
+- Rangos del registro (RD 742/2013): cloro libre 0,5–2,0 mg/l, cloro combinado ≤ 0,6 mg/l, turbidez ≤ 5 UNF. Fuera de rango → aviso, igual que el resto.
+
 ## Avisos
 
 - Se abre una incidencia cuando un equipo no responde, se desconecta o tiene datos antiguos, o cuando un valor vigilado sale de su rango.

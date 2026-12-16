@@ -227,3 +227,66 @@ test('controlador ambiente: horario semanal de la deshumectadora', () => {
   assert.equal(r.exceptions, 0);
   assert.throws(() => parseWeeklySchedule('<html></html>'), /no disponible/);
 });
+
+import { parseCommand, applyCommand, dailyReminder, isMuted, FOREVER } from '../collector/commands.mjs';
+import { deviceId, buildMessage } from '../collector/push.mjs';
+
+test('órdenes: registro diario validado y completado durante el día', () => {
+  const now = Date.UTC(2026, 11, 16, 8, 30) / 1000; // 9:30 en Madrid
+  const c = parseCommand(JSON.stringify({ type: 'manual', values: { free_chlorine: '1,10', co2: 82, turbidity: '' }, by: 'Ana <b>' }), { now });
+  assert.deepEqual(c, { type: 'manual', values: { free_chlorine: 1.1, co2: 82 }, by: 'Ana b', at: now });
+  assert.throws(() => parseCommand('{"type":"manual","values":{"free_chlorine":99}}', { now }), /fuera de límites/);
+  assert.throws(() => parseCommand('{"type":"manual","values":{}}', { now }), /No hay valores/);
+  assert.throws(() => parseCommand('nada', { now }), /no válida/);
+  assert.equal(parseCommand('', { now }), null);
+  let s = applyCommand(c, {}, now);
+  s = applyCommand(parseCommand('{"type":"manual","values":{"combined_chlorine":0.43}}', { now: now + 600 }), s, now + 600);
+  assert.deepEqual(s.manual.values, { free_chlorine: 1.1, co2: 82, combined_chlorine: 0.43 });
+  assert.equal(s.manualLog.length, 2);
+  // Al día siguiente empieza un registro nuevo.
+  const next = applyCommand(parseCommand('{"type":"manual","values":{"turbidity":0.3}}', { now: now + 86400 }), s, now + 86400);
+  assert.deepEqual(next.manual.values, { turbidity: 0.3 });
+});
+
+test('órdenes: silenciar solo dispositivos conocidos y con límite', () => {
+  const now = 1797400000, id = deviceId('https://web.push.apple.com/abc');
+  assert.match(id, /^[0-9a-f]{16}$/);
+  assert.throws(() => parseCommand(JSON.stringify({ type: 'mute', device: 'ffffffffffffffff', until: now + 3600 }), { deviceIds: [id], now }), /desconocido/);
+  const m = parseCommand(JSON.stringify({ type: 'mute', device: id, until: now + 3600 }), { deviceIds: [id], now });
+  let s = applyCommand(m, {}, now);
+  assert.ok(isMuted(s.mutes[id], now)); assert.ok(!isMuted(s.mutes[id], now + 3601));
+  s = applyCommand(parseCommand(JSON.stringify({ type: 'mute', device: id, until: FOREVER }), { deviceIds: [id], now }), s, now);
+  assert.equal(s.mutes[id], -1);
+  s = applyCommand(parseCommand(JSON.stringify({ type: 'mute', device: id, until: 0 }), { deviceIds: [id], now }), s, now);
+  assert.equal(s.mutes[id], undefined);
+  const far = parseCommand(JSON.stringify({ type: 'mute', device: id, until: now + 90 * 86400 }), { deviceIds: [id], now });
+  assert.equal(far.until, now + 7 * 86400);
+  // Los silencios caducados se limpian solos.
+  assert.deepEqual(applyCommand(null, { mutes: { [id]: now - 1 } }, now).mutes, {});
+});
+
+test('recordatorio diario a las 9:00 (Madrid), una vez y solo si falta el registro', () => {
+  const at = (h, m = 0, d = 16) => Date.UTC(2026, 11, d, h - 1, m) / 1000; // diciembre: UTC+1
+  assert.deepEqual(dailyReminder({ manual: null, reminderDate: null }, at(8, 55)), { send: false, reminderDate: null });
+  const r = dailyReminder({ manual: null, reminderDate: null }, at(9, 2));
+  assert.deepEqual(r, { send: true, reminderDate: '2026-12-16' });
+  assert.equal(dailyReminder({ manual: null, reminderDate: r.reminderDate }, at(9, 7)).send, false);
+  assert.equal(dailyReminder({ manual: { at: at(8, 40) }, reminderDate: null }, at(9, 2)).send, false);
+  assert.equal(dailyReminder({ manual: { at: at(9, 30, 15) }, reminderDate: '2026-12-15' }, at(9, 1)).send, true);
+  const msg = buildMessage({ type: 'reminder' }, 'https://x.github.io/neokids-piscina/');
+  assert.equal(msg.url, 'https://x.github.io/neokids-piscina/panel-tv/admin/');
+});
+
+test('reglas: el registro manual solo vale el mismo día y no genera alarma de equipo', () => {
+  const now = Date.UTC(2026, 11, 16, 10, 0) / 1000;
+  const src = (values, t = now) => ({ ok: true, values, updated_at: t, checked_at: now, source_time: t, device_online: true });
+  const base = { water: src({ water_temperature: 29.9 }), air: src({ humidity: 40, air_temperature: 31 }), vista: src({ ph: 7.4, rx: 760 }) };
+  let d = evaluate(config, { ...base, manual: src({ free_chlorine: 0.3, combined_chlorine: 0.2, turbidity: 0.3 }) }, now);
+  assert.equal(d.sources.manual.state, 'current');
+  assert.equal(d.metrics.free_chlorine.state, 'low');
+  assert.ok(detectProblems(d)['metric:free_chlorine']);
+  d = evaluate(config, { ...base, manual: src({ free_chlorine: 1.1 }, now - 86400) }, now);
+  assert.equal(d.sources.manual.state, 'stale'); assert.equal(d.metrics.free_chlorine.label, 'Pendiente de hoy');
+  assert.equal(d.state, 'ok');
+  assert.equal(detectProblems(d)['src:manual'], undefined);
+});

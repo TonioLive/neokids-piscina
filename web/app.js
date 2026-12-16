@@ -4,6 +4,8 @@ const KEY_STORE = 'nk-data-key';
 const APP_VERSION = '__APP_VERSION__';
 const STAMPED = !APP_VERSION.startsWith('__');
 const REPO = 'TonioLive/neokids-piscina';
+import { loadWriter, commandAndWait, deviceId } from './lib.js';
+const BASE = new URL('./', location.href);
 const $ = (s) => document.querySelector(s);
 const nf = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -163,8 +165,8 @@ function render() {
 
   // Tiles
   const tiles = $('#tiles'); tiles.replaceChildren();
-  const order = ['ph', 'rx', 'air_temperature', 'humidity', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature', 'water_supply'];
-  const pair = new Set(['outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature']); // informativos en media anchura
+  const order = ['ph', 'rx', 'free_chlorine', 'combined_chlorine', 'turbidity', 'co2', 'air_temperature', 'humidity', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature', 'water_supply'];
+  const pair = new Set(['co2', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature']); // informativos en media anchura
   for (const key of order) {
     const m = d.metrics[key]; if (!m) continue;
     const label = m.state === 'info' && m.tile_label ? m.tile_label : m.label;
@@ -208,7 +210,7 @@ function render() {
     src.append(li);
   }
 
-  renderIncidents(); renderHistory(); renderMonitor();
+  renderIncidents(); renderHistory(); renderMonitor(); renderMute();
 }
 
 function renderIncidents() {
@@ -225,7 +227,7 @@ function renderIncidents() {
 
 function renderHistory() {
   const box = $('#charts'); box.replaceChildren();
-  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature', 'water_supply']) {
+  for (const key of ['water_temperature', 'air_temperature', 'humidity', 'ph', 'rx', 'free_chlorine', 'combined_chlorine', 'turbidity', 'co2', 'outdoor_temperature', 'outdoor_humidity', 'acs_temperature', 'solar_temperature', 'water_supply']) {
     const m = data.metrics[key]; if (!m) continue;
     const pts = series(key, hours);
     const card = el('article', { class: 'chart glass' });
@@ -281,7 +283,7 @@ async function setupPush() {
   }
   const reg = await navigator.serviceWorker.ready;
   const existing = await reg.pushManager.getSubscription();
-  if (existing) return showCode(existing);
+  if (existing) { showCode(existing); return setupMute(existing); }
   if (!data?.vapid_public_key) { msg.textContent = 'Falta configurar las claves de avisos en el repositorio (VAPID_PUBLIC_KEY).'; return; }
   msg.textContent = 'Recibe un aviso cuando algo falle, aunque la app esté cerrada.';
   btn.hidden = false;
@@ -303,6 +305,53 @@ function showCode(sub) {
   $('#push-code-box').hidden = false;
   $('#push-copy').onclick = async () => { try { await navigator.clipboard.writeText(code); $('#push-copy').textContent = 'Copiado'; } catch { $('#push-code').select(); } };
 }
+
+// ——— Silenciar este dispositivo ———
+let muteId = null, muteBusy = false;
+async function setupMute(sub) {
+  muteId = await deviceId(sub.endpoint);
+  // Si el monitor ya conoce este dispositivo, sobra el código de alta y se ofrece silenciarlo.
+  if (!(data?.device_ids || []).includes(muteId)) { $('#mute-sec').hidden = true; return; }
+  $('#push-code-box').hidden = true;
+  $('#push-msg').textContent = 'Este dispositivo recibe los avisos de la piscina.';
+  $('#mute-sec').hidden = false;
+  renderMute();
+}
+function muteUntil(kind) {
+  const now = Math.floor(Date.now() / 1000);
+  if (kind === '1h') return now + 3600;
+  if (kind === '2h') return now + 7200;
+  if (kind === '6h') return now + 6 * 3600;
+  if (kind === 'day') { const d = new Date(); d.setHours(23, 59, 59, 0); return Math.floor(d / 1000); }
+  return -1;
+}
+function renderMute() {
+  if (!muteId || !data || muteBusy) return;
+  const u = data.mutes?.[muteId];
+  const muted = u === -1 || u > Date.now() / 1000;
+  const end = muted && u !== -1 ? new Date(u * 1000) : null;
+  const sameDay = end && end.toDateString() === new Date().toDateString();
+  const t = end && end.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  $('#mute-msg').textContent = !muted ? 'Los avisos llegan a este dispositivo.'
+    : u === -1 ? 'Avisos desactivados en este dispositivo hasta que los reactives.'
+    : `Avisos silenciados hasta las ${t}${sameDay ? '' : ' del ' + end.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}.`;
+  $('#unmute-btn').hidden = !muted;
+}
+async function applyMute(until) {
+  const hint = $('#mute-hint');
+  const btns = [...document.querySelectorAll('#mute-btns button, #unmute-btn')];
+  muteBusy = true; btns.forEach((b) => (b.disabled = true));
+  hint.className = 'mute-hint'; hint.textContent = 'Enviando al monitor…';
+  try {
+    const writer = await loadWriter(BASE);
+    const ok = (d) => { const v = d.mutes?.[muteId]; return until === 0 ? v === undefined : until === -1 ? v === -1 : Math.abs((v ?? 0) - until) < 5; };
+    data = await commandAndWait(BASE, writer, { type: 'mute', device: muteId, until }, ok, { onTick: (s) => { hint.textContent = `Aplicando… (${s} s)`; } });
+    hint.textContent = until === 0 ? 'Avisos reactivados.' : 'Hecho.';
+  } catch (e) { hint.className = 'mute-hint bad'; hint.textContent = e.message; }
+  finally { muteBusy = false; btns.forEach((b) => (b.disabled = false)); renderMute(); }
+}
+$('#mute-btns').addEventListener('click', (e) => { const b = e.target.closest('button[data-mute]'); if (b && !muteBusy) applyMute(muteUntil(b.dataset.mute)); });
+$('#unmute-btn').addEventListener('click', () => { if (!muteBusy) applyMute(0); });
 
 // ——— Navegación ———
 function go(view) {

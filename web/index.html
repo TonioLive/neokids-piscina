@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piscina">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Piscina NeoKids</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -93,6 +93,22 @@
         </div>
       </div>
     </section>
+    <section class="group" aria-labelledby="mute-h" id="mute-sec" hidden>
+      <h2 id="mute-h" class="group-h">Silenciar este dispositivo</h2>
+      <div class="glass panel">
+        <p id="mute-msg">Los avisos llegan a este dispositivo.</p>
+        <div class="mute-grid" id="mute-btns">
+          <button class="btn ghost" data-mute="1h">1 hora</button>
+          <button class="btn ghost" data-mute="2h">2 horas</button>
+          <button class="btn ghost" data-mute="6h">6 horas</button>
+          <button class="btn ghost" data-mute="day">Todo el día</button>
+          <button class="btn ghost span2" data-mute="forever">Hasta que los reactive</button>
+        </div>
+        <button id="unmute-btn" class="btn primary wide" hidden>Reactivar avisos ahora</button>
+        <p id="mute-hint" class="mute-hint" role="status"></p>
+        <p class="mute-note">Solo afecta a este dispositivo; el resto sigue recibiendo los avisos.</p>
+      </div>
+    </section>
   </main>
 
   <!-- AJUSTES -->
@@ -106,6 +122,13 @@
           <i class="badge dot inline" id="upd-dot2" hidden></i>
         </button></li>
         <li><div class="cell"><span>Versión instalada</span><small id="app-version">—</small></div></li>
+      </ul>
+    </section>
+    <section class="group" aria-labelledby="tv-h">
+      <h2 id="tv-h" class="group-h">Piscina</h2>
+      <ul class="list glass">
+        <li><a class="cell link" href="panel-tv/admin/"><span>Registro diario</span><small>Cloro, CO₂ y turbidez</small></a></li>
+        <li><a class="cell link" href="panel-tv/" target="_blank" rel="noopener"><span>Panel de las TVs</span><small>Abrir en pantalla completa</small></a></li>
       </ul>
     </section>
     <section class="group" aria-labelledby="pan-h">

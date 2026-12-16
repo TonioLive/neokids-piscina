@@ -15,6 +15,10 @@ on:
         description: 'Listar todos los puntos de los controladores (se publica cifrado)'
         type: boolean
         default: false
+      cmd:
+        description: 'Orden de la app (JSON): registro diario o silenciar un dispositivo'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -54,6 +58,8 @@ jobs:
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           PUSH_SUBSCRIPTIONS: ${{ vars.PUSH_SUBSCRIPTIONS }}
           TEST_PUSH: ${{ inputs.test_push }}
+          CMD: ${{ inputs.cmd }}
+          WRITE_TOKEN: ${{ secrets.WRITE_TOKEN }}
         run: node collector/index.mjs
       - name: Descubrir puntos de los controladores
         if: ${{ inputs.discover }}
