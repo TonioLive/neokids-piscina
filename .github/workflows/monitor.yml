@@ -29,6 +29,10 @@ jobs:
   monitor:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write    # publicar las lecturas en la rama «datos»
+      pages: write
+      id-token: write
     concurrency:
       group: monitor
       cancel-in-progress: false
@@ -44,6 +48,12 @@ jobs:
       - run: npm ci --omit=dev --no-audit --no-fund
       - name: Sellar la versión de la app
         run: node scripts/stamp-version.mjs
+      - name: Recuperar el último estado (rama datos)
+        run: |
+          mkdir -p web/data
+          if git fetch -q --depth=1 origin datos 2>/dev/null; then
+            git show FETCH_HEAD:status.enc.json > web/data/status.enc.json 2>/dev/null || rm -f web/data/status.enc.json
+          fi
       - name: Leer equipos y publicar estado cifrado
         env:
           DATA_KEY: ${{ secrets.DATA_KEY }}
@@ -69,11 +79,37 @@ jobs:
           CONTROLLER_USER: ${{ secrets.CONTROLLER_USER }}
           CONTROLLER_PASSWORD: ${{ secrets.CONTROLLER_PASSWORD }}
         run: node collector/discover.mjs
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      # Las lecturas se publican en la rama «datos» y la app las lee por la API de GitHub: llegan en
+      # segundos. GitHub Pages tarda hasta 20 min en servir un despliegue nuevo, así que solo se usa
+      # para la app en sí (cada cambio de código) y, cada media hora, como copia de respaldo.
+      - name: Publicar lecturas (rama datos)
+        continue-on-error: true   # si falla, la copia de Pages sigue saliendo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd web/data
+          git init -q -b datos
+          git add -A
+          git -c user.name='monitor-piscina' -c user.email='monitor-piscina@users.noreply.github.com' commit -q -m "Lecturas $(date -u +%FT%TZ)"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -q -f "$url" datos || { sleep 5; git push -q -f "$url" datos; }
+          rm -rf .git
+      - id: pages
+        name: ¿Toca actualizar GitHub Pages?
+        run: |
+          m=$(( 10#$(date -u +%M) % 30 ))
+          if [ "${{ github.event_name }}" = push ] || [ "${{ inputs.discover }}" = true ] || [ "$m" -lt 5 ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; echo "Sí"
+          else echo "deploy=false" >> "$GITHUB_OUTPUT"; echo "No (solo con cambios de la app o cada 30 min)"; fi
+      - if: ${{ steps.pages.outputs.deploy == 'true' }}
+        uses: actions/configure-pages@v6
+      - if: ${{ steps.pages.outputs.deploy == 'true' }}
+        uses: actions/upload-pages-artifact@v5
         with:
           path: web
       - id: deploy
+        if: ${{ steps.pages.outputs.deploy == 'true' }}
         uses: actions/deploy-pages@v5
         continue-on-error: true   # GitHub a veces aún no "ve" el paquete recién subido
       - name: Esperar antes de reintentar el despliegue

@@ -31,18 +31,123 @@ export async function keyFromPassword(password, base) {
   } catch { throw new Error('Contraseña incorrecta.'); }
 }
 
-export async function loadStatus(base, key = getKey()) {
-  const r = await fetch(new URL(`data/status.enc.json?t=${Date.now()}`, base), { cache: 'no-store' });
-  if (!r.ok) throw new Error(`No se pueden descargar las lecturas (HTTP ${r.status}).`);
-  try { return await decryptBox(await r.json(), key); }
+// ——— Lectura rápida ———
+// El monitor publica las lecturas en la rama «datos» del repositorio. Se leen por la API de GitHub,
+// que las sirve al instante (GitHub Pages tarda hasta 20 min en servir un despliegue nuevo).
+// Orden: API con el token de la app (5000 peticiones/h) → API sin token (60/h por conexión) →
+// raw.githubusercontent.com (caché de 5 min) → GitHub Pages (copia de respaldo, cada 30 min).
+// Con ETag: si nada ha cambiado GitHub responde 304 sin datos, así que recargar cuesta muy poco.
+export const REPO = 'TonioLive/neokids-piscina';
+export const DATA_BRANCH = 'datos';
+const CACHE_PREFIX = 'nk-cache:';
+const memo = new Map();
+
+const store = {
+  get(name) {
+    if (memo.has(name)) return memo.get(name);
+    try { const v = JSON.parse(localStorage.getItem(CACHE_PREFIX + name)); if (v) memo.set(name, v); return v; } catch { return null; }
+  },
+  set(name, v) { memo.set(name, v); try { localStorage.setItem(CACHE_PREFIX + name, JSON.stringify(v)); } catch { /* lleno o modo privado */ } },
+  clear() { memo.clear(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); } catch { /* nada */ } },
+};
+export const clearCache = () => store.clear();
+
+async function timed(url, opts = {}, ms = 6000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal, cache: 'no-store' }); } finally { clearTimeout(t); }
+}
+
+let apiBlockedUntil = 0; // si la API dice «límite superado», se usa el respaldo un rato
+let tokenCantRead = false; // token sin permiso de lectura: se deja de usar para leer
+async function fromApi(name, token) {
+  if (Date.now() < apiBlockedUntil) throw new Error('API en pausa');
+  if (token && tokenCantRead) throw new Error('token sin lectura');
+  const cached = store.get(name);
+  const headers = { Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (cached?.etag) headers['If-None-Match'] = cached.etag;
+  const r = await timed(`https://api.github.com/repos/${REPO}/contents/${name}?ref=${DATA_BRANCH}`, { headers });
+  if (r.status === 304 && cached) return { body: cached.body, changed: false };
+  if (r.status === 403 || r.status === 429) {
+    if (r.headers.get('x-ratelimit-remaining') === '0') { if (!token) apiBlockedUntil = Date.now() + 10 * 60000; }
+    else if (token) tokenCantRead = true;
+    throw new Error(`API ${r.status}`);
+  }
+  if (r.status === 401) throw Object.assign(new Error('token'), { badToken: true });
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  const body = await r.text();
+  store.set(name, { body, etag: r.headers.get('etag'), at: Date.now() });
+  return { body, changed: body !== cached?.body };
+}
+async function fromUrl(name, url) {
+  const r = await timed(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const body = await r.text();
+  // El respaldo puede ir por detrás de la copia guardada: no la sustituye (quien descifra compara
+  // generated_at y se queda con la más reciente).
+  return { body, changed: body !== store.get(name)?.body };
+}
+
+// Devuelve el texto del fichero de datos `name` (p. ej. now.enc.json) por la vía más rápida disponible.
+export async function fetchData(name, base, { token = getWriterToken() } = {}) {
+  const tries = [];
+  if (token) tries.push(() => fromApi(name, token));
+  tries.push(() => fromApi(name, null));
+  tries.push(() => fromUrl(name, `https://raw.githubusercontent.com/${REPO}/${DATA_BRANCH}/${name}`));
+  tries.push(() => fromUrl(name, new URL(`data/${name}?t=${Date.now()}`, base)));
+  let last;
+  for (const t of tries) {
+    try { return await t(); } catch (e) { last = e; if (e.badToken) forgetWriter(); }
+  }
+  throw last || new Error('Sin conexión');
+}
+
+// Última copia guardada en el dispositivo (para pintar al instante al abrir la app).
+export const cachedData = (name) => store.get(name)?.body ?? null;
+
+export async function openBox(text, key = getKey()) {
+  try { return await decryptBox(JSON.parse(text), key); }
   catch { throw Object.assign(new Error('La clave de este dispositivo no abre las lecturas.'), { badKey: true }); }
 }
 
+// Estado ligero (sin historial). Compatible con el formato antiguo (status.enc.json en Pages).
+export async function loadStatus(base, key = getKey()) {
+  try {
+    const { body } = await fetchData('now.enc.json', base);
+    return await openBox(body, key);
+  } catch (e) {
+    if (e.badKey) throw e;
+    const r = await timed(new URL(`data/status.enc.json?t=${Date.now()}`, base));
+    if (!r.ok) throw new Error(`No se pueden descargar las lecturas (HTTP ${r.status}).`);
+    return openBox(await r.text(), key);
+  }
+}
+
 // ——— Escritura: órdenes al monitor (workflow_dispatch con un token limitado a este workflow) ———
-export async function loadWriter(base, key = getKey()) {
-  const r = await fetch(new URL(`data/write.enc.json?t=${Date.now()}`, base), { cache: 'no-store' });
-  if (!r.ok) throw new Error('Falta configurar la clave de escritura del monitor (WRITE_TOKEN).');
-  return decryptBox(await r.json(), key);
+// El token de escritura se guarda descifrado solo en memoria/almacenamiento del dispositivo, igual
+// que la clave de datos (quien tiene la clave de datos ya puede abrir write.enc.json).
+const WRITER_STORE = 'nk-writer';
+let writerMemo = null;
+export function getWriterToken() {
+  if (writerMemo) return writerMemo.token;
+  try { writerMemo = JSON.parse(localStorage.getItem(WRITER_STORE)); } catch { writerMemo = null; }
+  return writerMemo?.token || null;
+}
+function forgetWriter() { writerMemo = null; try { localStorage.removeItem(WRITER_STORE); } catch { /* nada */ } }
+
+export async function loadWriter(base, key = getKey(), { refresh = false } = {}) {
+  if (!refresh && getWriterToken()) return writerMemo;
+  let text;
+  try { text = (await fromApi('write.enc.json', null)).body; }
+  catch {
+    const r = await timed(new URL(`data/write.enc.json?t=${Date.now()}`, base));
+    if (!r.ok) throw new Error('Falta configurar la clave de escritura del monitor (WRITE_TOKEN).');
+    text = await r.text();
+  }
+  writerMemo = await decryptBox(JSON.parse(text), key);
+  try { localStorage.setItem(WRITER_STORE, JSON.stringify(writerMemo)); } catch { /* nada */ }
+  return writerMemo;
 }
 
 export async function sendCommand(writer, cmd) {
@@ -58,12 +163,12 @@ export async function sendCommand(writer, cmd) {
 
 // Envía la orden y espera a que el monitor la publique (check(datos) === true). Si una ejecución
 // se pierde (GitHub descarta una en cola cuando llega otra), la reenvía una vez.
-export async function commandAndWait(base, writer, cmd, check, { onTick, timeoutMs = 5 * 60000, resendAfterMs = 150000 } = {}) {
+export async function commandAndWait(base, writer, cmd, check, { onTick, timeoutMs = 4 * 60000, resendAfterMs = 120000, everyMs = 3000 } = {}) {
   const start = Date.now();
   await sendCommand(writer, cmd);
   let resent = false;
   while (Date.now() - start < timeoutMs) {
-    await new Promise((r) => setTimeout(r, 10000));
+    await new Promise((r) => setTimeout(r, everyMs));
     onTick?.(Math.round((Date.now() - start) / 1000));
     try { const d = await loadStatus(base); if (check(d)) return d; } catch { /* reintenta */ }
     if (!resent && Date.now() - start > resendAfterMs) { resent = true; await sendCommand(writer, cmd).catch(() => {}); }

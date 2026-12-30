@@ -3,11 +3,13 @@
 PWA estilo iOS (liquid glass) que muestra el estado de la piscina y avisa al móvil cuando algo falla.
 
 ```
-GitHub Actions (cada 5 min)                        GitHub Pages (https)
- ├─ Controlador agua   :8085 ─┐                     ┌─ index.html · app.js (PWA)
- ├─ Controlador aire   :8086 ─┼─► reglas + incid. ─►│  data/status.enc.json (AES-256-GCM)
- └─ VistaPool (Firestore) ────┘        │            └─ sw.js (avisos push)
-                                       └─► Web Push (VAPID) ─► iPhone / Mac / Android
+GitHub Actions (cada 5 min)                         Rama «datos» (lecturas, al instante)
+ ├─ Controlador agua   :8085 ─┐                      ├─ now.enc.json      estado, ~8 KB (AES-256-GCM)
+ ├─ Controlador aire   :8086 ─┼─► reglas + incid. ──►├─ history.enc.json  48 h, solo si falta un tramo
+ └─ VistaPool (Firestore) ────┘        │             ├─ status.enc.json   estado interno del monitor
+                                       │             └─ tv.json           panel de TV (público)
+                                       ├─► Web Push (VAPID) ─► iPhone / Mac / Android
+                                       └─► GitHub Pages: la app (index.html, app.js, sw.js) y copia de respaldo
 ```
 
 - **Credenciales**: solo en *GitHub Secrets*. Nunca en el código ni en la web.
@@ -60,15 +62,24 @@ Cada publicación sella la app con una versión (`scripts/stamp-version.mjs`): u
 - **Clave de escritura** (`WRITE_TOKEN`): token *fine-grained* de GitHub con permiso solo **Actions: Read and write** sobre este repositorio. El monitor lo publica cifrado con `DATA_KEY` en `data/write.enc.json`, así que solo lo abren los dispositivos con la contraseña. Para cambiarlo: `gh secret set WRITE_TOKEN`.
 - Rangos del registro (RD 742/2013): cloro libre 0,5–2,0 mg/l, cloro combinado ≤ 0,6 mg/l, turbidez ≤ 5 UNF. Fuera de rango → aviso, igual que el resto.
 
+## Velocidad de las lecturas
+
+- **Las lecturas no pasan por GitHub Pages.** Pages tarda hasta 20 min en servir un despliegue nuevo (medido: con despliegues correctos cada 5 min seguía sirviendo datos de hace 19 min). Ahora cada ciclo hace *force-push* de `web/data/` a la rama `datos` (un solo commit, sin historial) y la app los lee por la API de GitHub, que los da al momento.
+- **Orden de lectura en la app:** API con el token de la app (5000 consultas/h) → API sin token (60/h por conexión) → `raw.githubusercontent.com` (caché de 5 min) → copia en Pages. Con ETag: si no hay lectura nueva GitHub responde 304 sin datos.
+- **Al abrir la app** se pinta al momento la última copia guardada en el dispositivo y luego llega la de red. El historial de 48 h se guarda en el dispositivo y solo se descarga si falta un tramo; `now.enc.json` trae la última hora.
+- **Recargas:** la app pregunta justo cuando toca la lectura siguiente (cada 5 min + 35 s), al volver a primer plano y al recuperar la conexión. Si deslizas y no hay nada nuevo, te dice cuándo llega la siguiente.
+- **Pages** solo se despliega con cambios de la app (push a `main`) y cada 30 min como respaldo.
+
 ## Avisos
 
 - Se abre una incidencia cuando un equipo no responde, se desconecta o tiene datos antiguos, o cuando un valor vigilado sale de su rango.
-- Tiene que repetirse **2 ciclos seguidos** antes de avisar (para evitar falsas alarmas), así que el aviso llega en unos 20 minutos.
+- **Confirmación rápida:** si aparece un problema nuevo, el monitor vuelve a leer ese equipo a los 45 s (`recheck_seconds`) en el mismo ciclo. Si sigue mal, avisa ya (como mucho ~6 min desde que pasa); si se ha arreglado solo, no avisa. Ya no hay que esperar al ciclo siguiente.
+- **Silenciar y registro diario:** la orden se ve aplicada al instante en la app y el monitor la confirma en unos 20–40 s (no relee los equipos si la última lectura tiene menos de 4 min, y ya no espera a GitHub Pages).
 - Se manda un solo aviso por incidencia y otro cuando se recupera.
 
 ## Límites conocidos
 
-- El cron de GitHub es *best effort*: a veces se retrasa unos minutos. La app avisa si pasan más de 35 min sin publicar.
+- El cron de GitHub es *best effort*; el ritmo lo marca el job «relevo» (un ciclo cada 5 min). La app avisa si pasan más de 20 min sin publicar.
 - Si GitHub Actions deja de ejecutarse, nadie avisa de que el monitor está parado. Para resolverlo está pensada la fase 2 (Cloudflare Worker con cron de 1 min y alta de avisos en un toque).
 - Los controladores 8085/8086 están publicados por http en DDNS. Lo recomendable es cerrarlos y usar Cloudflare Tunnel o VPN.
 

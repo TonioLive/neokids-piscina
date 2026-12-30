@@ -89,7 +89,7 @@ async function save(e) {
   try {
     const writer = await loadWriter(BASE);
     data = await commandAndWait(BASE, writer, { type: 'manual', values, by }, (d) => (d.manual?.at ?? 0) >= t0, {
-      onTick: (s) => { hint.textContent = `Guardando… (${s} s). Suele tardar entre 30 segundos y 2 minutos.`; },
+      onTick: (s) => { hint.textContent = `Guardando… (${s} s). Suele tardar unos 20–40 segundos.`; },
     });
     render();
     for (const k of Object.keys(FIELDS)) { form.elements[k].value = ''; form.elements[k].setAttribute('aria-invalid', 'false'); }

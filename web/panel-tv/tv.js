@@ -1,6 +1,7 @@
 // Panel de TV: reloj (hora de Madrid) y valores de la piscina desde data/tv.json (público, sin clave).
 const TZ = 'Europe/Madrid';
 const DATA = new URL('../data/tv.json', location.href);
+const RAW = 'https://raw.githubusercontent.com/TonioLive/neokids-piscina/datos/tv.json';
 const $ = (s) => document.querySelector(s);
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -49,9 +50,13 @@ async function load() {
       const now = Date.now() / 1000;
       return render({ generated_at: now, manual_at: now - 3 * 3600, values: { air_temperature: 31.6, humidity: 58, co2: 82, turbidity: 0.26, free_chlorine: 1.1, combined_chlorine: 0.43, ph: 7.2, water_temperature: 29.8 }, fresh: {} });
     }
-    const r = await fetch(`${DATA}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    render(await r.json());
+    // Primero la rama «datos» (se actualiza en segundos; raw.githubusercontent cachea como mucho
+    // 5 min) y, si falla, la copia de GitHub Pages. Se queda siempre con la más reciente.
+    const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+    const got = await Promise.allSettled([get(RAW), get(`${DATA}?t=${Date.now()}`)]);
+    const ok = got.filter((x) => x.status === 'fulfilled').map((x) => x.value).sort((a, b) => b.generated_at - a.generated_at);
+    if (!ok.length) throw new Error('sin datos');
+    render(ok[0]);
   } catch {
     $('#offline').hidden = false;
   }

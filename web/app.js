@@ -4,7 +4,7 @@ const KEY_STORE = 'nk-data-key';
 const APP_VERSION = '__APP_VERSION__';
 const STAMPED = !APP_VERSION.startsWith('__');
 const REPO = 'TonioLive/neokids-piscina';
-import { loadWriter, commandAndWait, deviceId } from './lib.js';
+import { loadWriter, commandAndWait, deviceId, loadStatus, fetchData, cachedData, openBox, clearCache } from './lib.js';
 const BASE = new URL('./', location.href);
 const $ = (s) => document.querySelector(s);
 const nf = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
@@ -52,13 +52,55 @@ const getKey = () => { try { return localStorage.getItem(KEY_STORE); } catch { r
 const setKey = (k) => { try { k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE); } catch { /* modo privado */ } };
 
 // ——— Carga ———
+// now.enc.json trae el estado y la última hora de historial; el historial de 48 h se guarda en el
+// dispositivo y solo se descarga entero si falta un tramo. Así cada recarga baja unos pocos KB
+// (o nada: si no hay lectura nueva GitHub responde 304).
+let hist = [];
+function mergeHistory(points) {
+  if (!points?.length) return;
+  const byAt = new Map(hist.map((p) => [p.at, p]));
+  for (const p of points) byAt.set(p.at, p);
+  const since = Date.now() / 1000 - 49 * 3600;
+  hist = [...byAt.values()].filter((p) => p.at >= since).sort((a, b) => a.at - b.at);
+}
+let needHistory = false;
+function adopt(d) {
+  if (d.history) mergeHistory(d.history); // formato antiguo (status.enc.json completo)
+  const tail = d.history_tail || [];
+  if (tail.length) {
+    // ¿Falta un tramo entre lo guardado y la última hora? (app cerrada un rato, primera vez…)
+    const before = hist.filter((p) => p.at < tail[0].at).at(-1);
+    needHistory = before ? tail[0].at - before.at > ((d.interval_minutes || 5) * 3 + 1) * 60 : tail.length >= 12;
+  }
+  mergeHistory(tail);
+  d.history = hist;
+  data = d;
+}
+let histBusy = false;
+async function ensureHistory() {
+  if (demo || histBusy || !data || !needHistory) return;
+  histBusy = true;
+  try {
+    const { body } = await fetchData('history.enc.json', BASE);
+    const h = await openBox(body, getKey());
+    mergeHistory(h.history);
+    data.history = hist; needHistory = false;
+    render();
+  } catch { /* se queda con lo que hay */ } finally { histBusy = false; }
+}
 async function load() {
   if (demo) return (await import('./demo.js')).demoData();
-  const r = await fetch(`data/status.enc.json?t=${Date.now()}`, { cache: 'no-store' });
-  if (r.status === 404) throw Object.assign(new Error('Todavía no hay lecturas publicadas. El primer ciclo del monitor tarda unos minutos.'), { soft: true });
-  if (!r.ok) throw new Error(`No se pueden descargar las lecturas (HTTP ${r.status}).`);
-  try { return await decryptBox(await r.json(), getKey()); }
-  catch { throw Object.assign(new Error('La clave de este dispositivo no abre las lecturas. Vuelve a entrar con la contraseña.'), { badKey: true }); }
+  return loadStatus(BASE, getKey());
+}
+// Al abrir la app se pinta al momento la última copia guardada; luego llega la de red.
+async function paintCached() {
+  if (demo || data) return;
+  try {
+    const hb = cachedData('history.enc.json');
+    if (hb) mergeHistory((await openBox(hb, getKey())).history);
+    const nb = cachedData('now.enc.json');
+    if (nb) { adopt(await openBox(nb, getKey())); render(); }
+  } catch { /* copia ilegible: se espera a la red */ }
 }
 
 // ——— Actualizaciones de la app ———
@@ -99,16 +141,41 @@ async function updateApp() {
 }
 $('#update-btn').addEventListener('click', updateApp);
 
-async function refresh() {
-  checkUpdate();
-  try {
-    data = await load();
-    render();
-  } catch (e) {
-    if (e.badKey) { setKey(null); return showLock(e.message); }
-    $('#hero-title').textContent = e.soft ? 'Esperando la primera lectura' : 'Sin conexión con el monitor';
-    $('#updated').textContent = e.message;
-  }
+let inflight = null, lastUpdateCheck = 0;
+// Devuelve 'new' si ha llegado una lectura nueva, 'same' si no hay cambios.
+function refresh({ force = false } = {}) {
+  if (Date.now() - lastUpdateCheck > 5 * 60000 || force) { lastUpdateCheck = Date.now(); checkUpdate(); }
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const d = await load();
+      // Nunca se retrocede a una copia más antigua (p. ej. si responde el respaldo de Pages).
+      if (data && d.generated_at < data.generated_at) return 'same';
+      const isNew = !data || d.generated_at !== data.generated_at;
+      adopt(d); render(); ensureHistory();
+      return isNew ? 'new' : 'same';
+    } catch (e) {
+      if (e.badKey) { setKey(null); clearCache(); showLock(e.message); return 'error'; }
+      if (!data) $('#hero-title').textContent = 'Sin conexión con el monitor';
+      $('#updated').textContent = data ? `Sin conexión · mostrando la lectura de ${ago(data.generated_at)}` : e.message;
+      return 'error';
+    } finally { schedule(); }
+  })().finally(() => { inflight = null; });
+  return inflight;
+}
+// Próxima comprobación: justo cuando se espera la lectura siguiente (cada ciclo publica a los ~30 s
+// de empezar). Entre medias no se pregunta, y si se retrasa se mira cada 20 s.
+function schedule() {
+  clearTimeout(timer);
+  if (demo || !data || document.hidden) return;
+  const expected = (data.generated_at + (data.interval_minutes || 5) * 60 + 35) * 1000;
+  const wait = expected - Date.now();
+  timer = setTimeout(refresh, wait > 0 ? Math.min(wait, 120000) : 20000);
+}
+function nextReadingText() {
+  if (!data) return '';
+  const s = Math.round(data.generated_at + (data.interval_minutes || 5) * 60 + 35 - Date.now() / 1000);
+  return s > 60 ? `la siguiente llega en unos ${Math.ceil(s / 60)} min` : s > 0 ? 'la siguiente llega en menos de un minuto' : 'la siguiente está a punto de llegar';
 }
 
 // ——— Utilidades ———
@@ -340,14 +407,19 @@ function renderMute() {
 async function applyMute(until) {
   const hint = $('#mute-hint');
   const btns = [...document.querySelectorAll('#mute-btns button, #unmute-btn')];
+  // Se muestra ya como aplicado; el monitor lo confirma en segundo plano (unos 20–40 s).
+  const before = data.mutes?.[muteId];
+  const setLocal = (v) => { data.mutes = { ...(data.mutes || {}) }; if (v === undefined || v === 0) delete data.mutes[muteId]; else data.mutes[muteId] = v; renderMute(); };
+  setLocal(until);
   muteBusy = true; btns.forEach((b) => (b.disabled = true));
-  hint.className = 'mute-hint'; hint.textContent = 'Enviando al monitor…';
+  hint.className = 'mute-hint'; hint.textContent = 'Confirmando con el monitor…';
   try {
     const writer = await loadWriter(BASE);
     const ok = (d) => { const v = d.mutes?.[muteId]; return until === 0 ? v === undefined : until === -1 ? v === -1 : Math.abs((v ?? 0) - until) < 5; };
-    data = await commandAndWait(BASE, writer, { type: 'mute', device: muteId, until }, ok, { onTick: (s) => { hint.textContent = `Aplicando… (${s} s)`; } });
-    hint.textContent = until === 0 ? 'Avisos reactivados.' : 'Hecho.';
-  } catch (e) { hint.className = 'mute-hint bad'; hint.textContent = e.message; }
+    const d = await commandAndWait(BASE, writer, { type: 'mute', device: muteId, until }, ok, { onTick: (s) => { hint.textContent = `Confirmando con el monitor… (${s} s)`; } });
+    adopt(d); render();
+    hint.textContent = until === 0 ? 'Avisos reactivados.' : 'Hecho: el monitor ya no te enviará avisos durante ese tiempo.';
+  } catch (e) { muteBusy = false; setLocal(before); hint.className = 'mute-hint bad'; hint.textContent = `${e.message} No se ha aplicado.`; }
   finally { muteBusy = false; btns.forEach((b) => (b.disabled = false)); renderMute(); }
 }
 $('#mute-btns').addEventListener('click', (e) => { const b = e.target.closest('button[data-mute]'); if (b && !muteBusy) applyMute(muteUntil(b.dataset.mute)); });
@@ -369,8 +441,8 @@ $('#range-seg').addEventListener('click', (e) => {
   for (const x of $('#range-seg').children) x.setAttribute('aria-selected', String(x === b));
   if (data) renderHistory();
 });
-$('#refresh-btn').addEventListener('click', refresh);
-$('#forget-btn').addEventListener('click', () => { setKey(null); showLock(); });
+$('#refresh-btn').addEventListener('click', () => refresh({ force: true }));
+$('#forget-btn').addEventListener('click', () => { setKey(null); clearCache(); try { localStorage.removeItem('nk-writer'); } catch { /* nada */ } data = null; hist = []; showLock(); });
 
 // ——— Deslizar hacia abajo (desde arriba del todo) para recargar ———
 (function pullToRefresh() {
@@ -394,18 +466,29 @@ $('#forget-btn').addEventListener('click', () => { setKey(null); showLock(); });
     if (d < TH) return reset();
     y0 = null; busy = true;
     ptr.classList.add('settle', 'loading'); set(TH);
-    await Promise.all([refresh(), new Promise((r) => setTimeout(r, 700))]);
+    const [res] = await Promise.all([refresh(), new Promise((r) => setTimeout(r, 300))]);
     ptr.classList.remove('loading'); busy = false; reset();
+    if (res === 'same' && data) flash(`Ya tienes la última lectura (${ago(data.generated_at)}); ${nextReadingText()}.`);
+    else if (res === 'new') flash('Lectura nueva cargada.');
   };
   addEventListener('touchend', end, { passive: true });
   addEventListener('touchcancel', reset, { passive: true });
 })();
 
 // ——— Activación ———
+let flashT = null;
+function flash(msg) {
+  const u = $('#updated');
+  u.textContent = msg; u.classList.add('flash');
+  clearTimeout(flashT);
+  flashT = setTimeout(() => { u.classList.remove('flash'); if (data) u.textContent = `Actualizado ${ago(data.generated_at)}`; }, 4000);
+}
 function showLock(error = '') { $('#app').hidden = true; $('#lock').hidden = false; $('#lock-error').textContent = error; }
 function start() {
   $('#lock').hidden = true; $('#app').hidden = false;
-  refresh(); clearInterval(timer); timer = setInterval(refresh, 60000);
+  paintCached().finally(() => refresh());
+  // Con el token de la app las lecturas van autenticadas (sin el límite de 60 consultas/h por conexión).
+  if (!demo) loadWriter(BASE).catch(() => {});
 }
 $('#lock-paste').addEventListener('click', async () => { try { $('#lock-input').value = await navigator.clipboard.readText(); } catch { $('#lock-input').focus(); } });
 $('#lock-form').addEventListener('submit', async (e) => {
@@ -422,7 +505,12 @@ $('#lock-form').addEventListener('submit', async (e) => {
     $('#lock-error').textContent = err.message;
   } finally { btn.disabled = false; }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden) refresh(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return clearTimeout(timer);
+  if (!$('#app').hidden) refresh();
+});
+// Al recuperar la conexión (p. ej. al salir del ascensor o del sótano) se recarga sin esperar.
+addEventListener('online', () => { if (!$('#app').hidden) refresh(); });
 
 // La clave puede llegar en el fragmento (#k=…): nunca viaja al servidor. Se guarda y se borra de la URL.
 const fromHash = extractKey(location.hash);

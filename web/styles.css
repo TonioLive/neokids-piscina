@@ -209,3 +209,5 @@ body {
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) { .caustics { display: none; } .ptr.loading svg { animation: none; opacity: .7; } }
+/* Mensaje breve tras recargar («Ya tienes la última lectura…») */
+.updated.flash { color: var(--ink-2); transition: color .2s; }
